@@ -255,6 +255,7 @@ export interface Review {
   id: number;
   title?: string | null;
   bookAuthor: string;
+  isbn?: string | null;
   rating: number;
   coverImage: number | Media;
   reviewContent?: {
@@ -668,6 +669,7 @@ export interface MoodTagsSelect<T extends boolean = true> {
 export interface ReviewsSelect<T extends boolean = true> {
   title?: T;
   bookAuthor?: T;
+  isbn?: T;
   rating?: T;
   coverImage?: T;
   reviewContent?: T;
