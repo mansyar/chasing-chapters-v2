@@ -14,13 +14,17 @@
 - **Covers:** FR-1, FR-3, FR-6, FR-7, AC-3, AC-4, AC-6
 - **Touches:** `src/lib/isbn.ts`, `src/lib/open-library.ts`, `src/lib/__tests__/isbn.test.ts`, `src/lib/__tests__/open-library.test.ts`, `src/collections/Reviews.ts`
 - **Verification:** `bun run typecheck && bun run lint && bun test`
-- **Status:** pending
+- **Status:** verified
 
-- [ ] **P1.T1: ISBN normalization/validation library** — covers: FR-7
-  - [ ] **P1.T1.1: Normalize and validate** — strip hyphens/spaces, accept ISBN-10 (incl. `X` check digit) and ISBN-13, verify checksums, convert ISBN-10 → ISBN-13 for lookup; unit tests for valid/invalid/hyphenated fixtures (AC-3)
-- [ ] **P1.T2: ISBN field and lookup endpoint** — covers: FR-1, FR-3, FR-6
-  - [ ] **P1.T2.1: Add the `isbn` field** — optional sidebar text field on Reviews storing the normalized value (FR-1)
-  - [ ] **P1.T2.2: Open Library lookup endpoint** — authenticated admin/writer guard (AC-6); fixed-host fetch with bounded timeout; maps title, joined author names, and largest cover; typed errors for invalid ISBN, no match, no cover, and upstream failure (AC-4), proven with mocked-fetch tests
+- [x] **P1.T1: ISBN normalization/validation library** — covers: FR-7
+  - [x] **P1.T1.1: Normalize and validate** — strip hyphens/spaces, accept ISBN-10 (incl. `X` check digit) and ISBN-13, verify checksums, convert ISBN-10 → ISBN-13 for lookup; unit tests for valid/invalid/hyphenated fixtures (AC-3)
+- [x] **P1.T2: ISBN field and lookup endpoint** — covers: FR-1, FR-3, FR-6
+  - [x] **P1.T2.1: Add the `isbn` field** — optional sidebar text field on Reviews storing the normalized value (FR-1)
+  - [x] **P1.T2.2: Open Library lookup endpoint** — authenticated admin/writer guard (AC-6); fixed-host fetch with bounded timeout; maps title, joined author names, and largest cover; typed errors for invalid ISBN, no match, no cover, and upstream failure (AC-4), proven with mocked-fetch tests
+
+**Result:** verified
+**Checkpoint:** 1ed5fa3
+**Evidence:** conductor/tracks/20261210-isbn-book-enrichment/verification/phase-1.md
 
 ## Phase 2: Admin Fetch Button, Fill-Empties Apply, and Cover Import
 
