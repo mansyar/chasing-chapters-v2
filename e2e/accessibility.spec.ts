@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
 	E2E_FIXTURE_READING_LIST_PATH,
 	E2E_FIXTURE_REVIEW_PATH,

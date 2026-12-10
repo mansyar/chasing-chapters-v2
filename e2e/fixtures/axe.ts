@@ -29,7 +29,9 @@ export type AxeScanOptions = {
 /** One selector per frame the violating node lives in, joined for shadow DOM. */
 function formatTarget(target: AxeTarget): string {
 	return target
-		.map((selector) => (Array.isArray(selector) ? selector.join(" ") : selector))
+		.map((selector) =>
+			Array.isArray(selector) ? selector.join(" ") : selector,
+		)
 		.join(" ");
 }
 
