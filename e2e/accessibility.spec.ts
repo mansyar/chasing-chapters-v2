@@ -36,7 +36,10 @@ const PUBLIC_PAGES: Array<{
 		ready: (page) => [
 			page.getByRole("main"),
 			page.getByRole("button", { name: /heart|like|suka/i }),
-			page.locator("form").filter({ hasText: /comment/i }).first(),
+			page
+				.locator("form")
+				.filter({ hasText: /comment|komentar/i })
+				.first(),
 		],
 	},
 	{
