@@ -1,0 +1,31 @@
+{
+	"id": "20261210-dependabot",
+	"title": "Add Dependabot for npm, GitHub Actions, and Docker updates",
+	"type": "chore",
+	"status": "complete",
+	"priority": "medium",
+	"depends_on": [],
+	"created_at": "2026-12-10T07:48:44Z",
+	"updated_at": "2026-12-10T08:25:17Z",
+	"spec": "spec.md",
+	"plan": "plan.md",
+	"branch": "chore/20261210-dependabot",
+	"base_branch": "main",
+	"base_sha": "2943a3dba6d1dda3819572b032c38026c52af297",
+	"progress": {
+		"phases_total": 1,
+		"phases_verified": 1,
+		"tasks_total": 2,
+		"tasks_done": 2
+	},
+	"last_checkpoint": "f6d058e",
+	"review_verdict": "PASS",
+	"review_rounds": 1,
+	"doc_sync": "updated",
+	"pr_url": "https://github.com/mansyar/chasing-chapters-v2/pull/48",
+	"reverted_at": null,
+	"revert_commit": null,
+	"revert_pr_url": null,
+	"archived_at": "2026-12-10T08:25:17Z",
+	"archive_path": "conductor/archive/20261210-dependabot"
+}

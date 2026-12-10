@@ -24,14 +24,12 @@
 | RM-003 | Adopt automated axe accessibility checks in E2E | chore | medium | — | — | user |
 | RM-004 | Add email capture and new-comment notifications | feature | medium | — | — | user |
 | RM-005 | Auto-translate Indonesian taxonomy and review titles | feature | medium | — | — | user |
-| RM-006 | Add Dependabot for npm, GitHub Actions, and Docker updates | chore | medium | — | — | user |
 
 ## Later
 
 | id | title | type | priority | depends_on | track | origin |
 | --- | --- | --- | --- | --- | --- | --- |
 | RM-007 | Add local bookmarks and reading progress without accounts | feature | low | — | — | user |
-| RM-008 | Enrich book metadata and covers via ISBN lookup | feature | low | — | [20261210-isbn-book-enrichment](./tracks/20261210-isbn-book-enrichment/index.md) | user |
 | RM-009 | Send and receive Webmentions on review posts | feature | low | — | — | user |
 | RM-010 | Add PR performance-budget checks to CI | chore | low | — | — | user |
 

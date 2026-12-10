@@ -123,6 +123,13 @@ bun run build
 bun run typecheck && bun run lint && bun test --coverage --coverage-reporter=lcov && bun run src/scripts/coverage-gate.ts --base main   # Full phase verification (single coverage pass + diff-coverage gate; pass --base <ref> to override)
 ```
 
+### Dependency Updates
+
+Dependabot (`.github/dependabot.yml`) opens PRs every Monday for `npm`,
+`github-actions`, and `docker`: minor/patch updates are grouped per ecosystem
+(limit 10 open PRs per ecosystem); major bumps arrive as individual PRs.
+There is no auto-merge — review and merge when CI is green.
+
 ## Phase & Task Workflow
 
 Implementation is executed one phase at a time by a phase subagent. The primary
