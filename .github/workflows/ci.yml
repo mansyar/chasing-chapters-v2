@@ -300,7 +300,7 @@ jobs:
         run: echo y | bun run payload migrate
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
         with:
           # `network: host` on the build below is not enough on its own. The
           # default `docker-container` driver runs buildkitd as a container on
