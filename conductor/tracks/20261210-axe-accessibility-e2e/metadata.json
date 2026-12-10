@@ -2,7 +2,7 @@
   "id": "20261210-axe-accessibility-e2e",
   "title": "Adopt automated axe accessibility checks in E2E",
   "type": "chore",
-  "status": "new",
+  "status": "in_progress",
   "priority": "medium",
   "depends_on": [],
   "created_at": "2026-12-10T08:49:20Z",
