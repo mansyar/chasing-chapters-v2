@@ -471,7 +471,7 @@ describe("importCoverForUser download and Media creation", () => {
 		expect(createCalls).toHaveLength(0);
 	});
 
-	test("passes redirect: 'error' so a redirect off the covers host is never followed", async () => {
+	test("passes redirect: 'manual' so each hop can be validated before following", async () => {
 		const { calls, fetchFn } = coverFetch();
 		const { payload } = mockPayload({});
 		const result = await importCoverForUser({
@@ -481,15 +481,15 @@ describe("importCoverForUser download and Media creation", () => {
 			fetchFn,
 		});
 		expect(result.ok).toBe(true);
-		expect(calls[0]?.init?.redirect).toBe("error");
+		expect(calls[0]?.init?.redirect).toBe("manual");
 	});
 
-	test("a 3xx cover response is 502 upstream_failure and creates nothing", async () => {
-		const { fetchFn } = mockFetch(
+	test("a 302 to a foreign host is 502, creates nothing, and the foreign URL is never fetched", async () => {
+		const { calls, fetchFn } = mockFetch(
 			() =>
 				new Response(null, {
 					status: 302,
-					headers: { location: "https://evil.example/cover.jpg" },
+					headers: { location: "https://evil.example/steal.jpg" },
 				}),
 		);
 		const { createCalls, payload } = mockPayload({});
@@ -505,6 +505,242 @@ describe("importCoverForUser download and Media creation", () => {
 			errorCode: "upstream_failure",
 		});
 		expect(createCalls).toHaveLength(0);
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL]);
+	});
+
+	test("follows a covers 302 to archive.org and creates the Media (live OL chain)", async () => {
+		const archiveUrl =
+			"https://archive.org/download/l_covers_0015/l_covers_0015_28.zip/0015286255-L.jpg";
+		const { calls, fetchFn } = mockFetch((url) => {
+			if (url === COVER_URL) {
+				return new Response(null, {
+					status: 302,
+					headers: { location: archiveUrl },
+				});
+			}
+			if (url === archiveUrl) {
+				return new Response(JPEG_BYTES, {
+					status: 200,
+					headers: { "content-type": "image/jpeg" },
+				});
+			}
+			throw new Error(`unexpected fetch: ${url}`);
+		});
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({ ok: true, httpStatus: 200, mediaId: 42 });
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL, archiveUrl]);
+		expect(calls[1]?.init?.redirect).toBe("manual");
+		expect(calls[1]?.init?.signal).toBe(calls[0]?.init?.signal);
+		expect(createCalls).toHaveLength(1);
+	});
+
+	test("follows a covers 302 to an ia*.us.archive.org host and creates the Media", async () => {
+		const archiveUrl =
+			"https://ia600603.us.archive.org/download/l_covers_0015/0015286255-L.jpg";
+		const { calls, fetchFn } = mockFetch((url) => {
+			if (url === COVER_URL) {
+				return new Response(null, {
+					status: 302,
+					headers: { location: archiveUrl },
+				});
+			}
+			if (url === archiveUrl) {
+				return new Response(JPEG_BYTES, {
+					status: 200,
+					headers: { "content-type": "image/jpeg" },
+				});
+			}
+			throw new Error(`unexpected fetch: ${url}`);
+		});
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({ ok: true, httpStatus: 200, mediaId: 42 });
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL, archiveUrl]);
+		expect(createCalls).toHaveLength(1);
+	});
+
+	test("resolves a relative Location against the covers host and succeeds", async () => {
+		const resolvedUrl =
+			"https://covers.openlibrary.org/download/l_covers_0015/0015286255-L.jpg";
+		const { calls, fetchFn } = mockFetch((url) => {
+			if (url === COVER_URL) {
+				return new Response(null, {
+					status: 302,
+					headers: {
+						location: "/download/l_covers_0015/0015286255-L.jpg",
+					},
+				});
+			}
+			if (url === resolvedUrl) {
+				return new Response(JPEG_BYTES, {
+					status: 200,
+					headers: { "content-type": "image/jpeg" },
+				});
+			}
+			throw new Error(`unexpected fetch: ${url}`);
+		});
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({ ok: true, httpStatus: 200, mediaId: 42 });
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL, resolvedUrl]);
+		expect(createCalls).toHaveLength(1);
+	});
+
+	test("a redirect loop exceeds the hop bound: 502 after the initial fetch plus 5 follows", async () => {
+		const loopUrl =
+			"https://ia600603.us.archive.org/download/l_covers_0015/loop.jpg";
+		const { calls, fetchFn } = mockFetch(
+			() =>
+				new Response(null, {
+					status: 302,
+					headers: { location: loopUrl },
+				}),
+		);
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			httpStatus: 502,
+			errorCode: "upstream_failure",
+		});
+		expect(createCalls).toHaveLength(0);
+		expect(calls.map((call) => call.url)).toEqual([
+			COVER_URL,
+			loopUrl,
+			loopUrl,
+			loopUrl,
+			loopUrl,
+			loopUrl,
+		]);
+	});
+
+	test("a non-https Location to archive.org is 502 and is never fetched", async () => {
+		const { calls, fetchFn } = mockFetch((url) => {
+			if (url === COVER_URL) {
+				return new Response(null, {
+					status: 302,
+					headers: {
+						location:
+							"http://archive.org/download/l_covers_0015/0015286255-L.jpg",
+					},
+				});
+			}
+			return new Response(JPEG_BYTES, {
+				status: 200,
+				headers: { "content-type": "image/jpeg" },
+			});
+		});
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			httpStatus: 502,
+			errorCode: "upstream_failure",
+		});
+		expect(createCalls).toHaveLength(0);
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL]);
+	});
+
+	test("a Location with userinfo on an archive.org host is 502 and is never fetched", async () => {
+		const { calls, fetchFn } = mockFetch((url) => {
+			if (url === COVER_URL) {
+				return new Response(null, {
+					status: 302,
+					headers: {
+						location:
+							"https://user:secret@archive.org/download/l_covers_0015/0015286255-L.jpg",
+					},
+				});
+			}
+			return new Response(JPEG_BYTES, {
+				status: 200,
+				headers: { "content-type": "image/jpeg" },
+			});
+		});
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			httpStatus: 502,
+			errorCode: "upstream_failure",
+		});
+		expect(createCalls).toHaveLength(0);
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL]);
+	});
+
+	test("a 3xx without a Location is 502 and creates nothing", async () => {
+		const { calls, fetchFn } = mockFetch(
+			() => new Response(null, { status: 302 }),
+		);
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			httpStatus: 502,
+			errorCode: "upstream_failure",
+		});
+		expect(createCalls).toHaveLength(0);
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL]);
+	});
+
+	test("a 3xx with an unparseable Location is 502 and creates nothing", async () => {
+		const { calls, fetchFn } = mockFetch(
+			() =>
+				new Response(null, {
+					status: 302,
+					headers: { location: "http://[invalid" },
+				}),
+		);
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			httpStatus: 502,
+			errorCode: "upstream_failure",
+		});
+		expect(createCalls).toHaveLength(0);
+		expect(calls.map((call) => call.url)).toEqual([COVER_URL]);
 	});
 
 	test("a chunked body over the cap is cancelled mid-stream and creates nothing", async () => {

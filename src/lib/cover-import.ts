@@ -24,6 +24,15 @@ export const COVER_DOWNLOAD_TIMEOUT_MS = 10_000;
 /** Hard cap on a downloaded cover (10 MB); enforced pre- and post-read. */
 export const MAX_COVER_BYTES = 10 * 1024 * 1024;
 const COVER_HOST = "covers.openlibrary.org";
+const ARCHIVE_HOST = "archive.org";
+/**
+ * Maximum number of redirect responses followed while downloading a cover
+ * (the initial request plus up to this many hops). Open Library serves cover
+ * bytes via a short chain — `covers.openlibrary.org` 302s to `archive.org`,
+ * which may 302 onward to an `ia*.us.archive.org` host — so 5 is generous
+ * while still bounding loops.
+ */
+const MAX_COVER_REDIRECT_HOPS = 5;
 
 export type CoverImportErrorCode =
 	| "unauthorized"
@@ -113,6 +122,28 @@ function validatedCoverUrl(value: unknown): URL | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Whether a redirect hop may be fetched: `https:` only, no userinfo, and a
+ * hostname of `covers.openlibrary.org`, `archive.org`, or a subdomain of
+ * `archive.org` (e.g. `ia600603.us.archive.org`). This allowlist applies
+ * ONLY to redirect hops resolved from a `Location` header — the initial,
+ * request-supplied URL stays strict (`validatedCoverUrl`: covers host only),
+ * so callers can never point the import directly at archive.org.
+ */
+function isAllowedRedirectUrl(url: URL): boolean {
+	if (url.protocol !== "https:") {
+		return false;
+	}
+	if (url.username !== "" || url.password !== "") {
+		return false;
+	}
+	return (
+		url.hostname === COVER_HOST ||
+		url.hostname === ARCHIVE_HOST ||
+		url.hostname.endsWith(`.${ARCHIVE_HOST}`)
+	);
 }
 
 /**
@@ -229,20 +260,60 @@ export async function importCoverForUser(
 
 	let response: Response;
 	try {
-		// Never follow a redirect off the covers host: a 3xx is an upstream
-		// failure, not a new destination to fetch.
-		response = await fetchFn(url, {
-			signal: timeoutSignal,
-			redirect: "error",
-		});
+		// Follow redirects manually, hop by hop: Open Library cover URLs
+		// 302 from the covers host to archive.org (and onward to an
+		// `ia*.us.archive.org` host), so the bytes are never served at the
+		// initial URL. Each hop is validated against the redirect allowlist
+		// BEFORE it is fetched; a disallowed hop, a 3xx without a Location,
+		// or more than MAX_COVER_REDIRECT_HOPS followed redirects is an
+		// upstream failure. The single timeout signal spans every hop.
+		let currentUrl = url;
+		let redirectsFollowed = 0;
+		for (;;) {
+			const currentResponse = await fetchFn(currentUrl, {
+				signal: timeoutSignal,
+				redirect: "manual",
+			});
+			if (!(currentResponse.status >= 300 && currentResponse.status < 400)) {
+				response = currentResponse;
+				break;
+			}
+			if (redirectsFollowed >= MAX_COVER_REDIRECT_HOPS) {
+				return errorResult(
+					502,
+					"upstream_failure",
+					"Cover download failed. Please try again later",
+				);
+			}
+			const location = currentResponse.headers.get("location");
+			if (location === null || location === "") {
+				return errorResult(
+					502,
+					"upstream_failure",
+					"Cover download failed. Please try again later",
+				);
+			}
+			let nextUrl: URL;
+			try {
+				nextUrl = new URL(location, currentUrl);
+			} catch {
+				return errorResult(
+					502,
+					"upstream_failure",
+					"Cover download failed. Please try again later",
+				);
+			}
+			if (!isAllowedRedirectUrl(nextUrl)) {
+				return errorResult(
+					502,
+					"upstream_failure",
+					"Cover download failed. Please try again later",
+				);
+			}
+			redirectsFollowed += 1;
+			currentUrl = nextUrl;
+		}
 	} catch {
-		return errorResult(
-			502,
-			"upstream_failure",
-			"Cover download failed. Please try again later",
-		);
-	}
-	if (response.status >= 300 && response.status < 400) {
 		return errorResult(
 			502,
 			"upstream_failure",
