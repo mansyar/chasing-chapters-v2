@@ -86,7 +86,7 @@
 	--popover-foreground: oklch(0.2 0.02 260);
 
 	/* Teal/Cyan Primary */
-	--primary: oklch(0.6 0.118 184.704); /* Teal */
+	--primary: oklch(0.52 0.118 184.704); /* Teal - darkened so white text on it and primary text on the background both meet WCAG AA contrast (axe color-contrast) */
 	--primary-foreground: oklch(1 0 0); /* White */
 
 	/* Light Gray Secondary */
