@@ -1,7 +1,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Dependencies
 # -----------------------------------------------------------------------------
-FROM oven/bun:1.4.2-alpine AS deps
+FROM oven/bun:1.4.5-alpine AS deps
 WORKDIR /app
 
 # Copy package files
@@ -13,7 +13,7 @@ RUN bun install --frozen-lockfile || bun install
 # -----------------------------------------------------------------------------
 # Stage 2: Builder
 # -----------------------------------------------------------------------------
-FROM oven/bun:1.4.2-alpine AS builder
+FROM oven/bun:1.4.5-alpine AS builder
 WORKDIR /app
 
 # Copy dependencies from deps stage
@@ -50,7 +50,7 @@ RUN bun --bun next build --webpack
 # -----------------------------------------------------------------------------
 # Stage 3: Production Runner
 # -----------------------------------------------------------------------------
-FROM oven/bun:1.4.2-alpine AS runner
+FROM oven/bun:1.4.5-alpine AS runner
 WORKDIR /app
 
 RUN apk update && apk add --no-cache curl
