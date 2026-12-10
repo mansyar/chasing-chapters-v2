@@ -33,13 +33,17 @@
 - **Covers:** FR-2, FR-4, FR-5, AC-1, AC-2, AC-5
 - **Touches:** `src/collections/Reviews/admin/IsbnFetchButton.tsx`, `src/lib/cover-import.ts`, `src/lib/__tests__/cover-import.test.ts`, `src/collections/Reviews.ts`
 - **Verification:** `bun run typecheck && bun run lint && bun test` (admin-only surface; no public user-facing flow changes, so the E2E layer is not required)
-- **Status:** pending
+- **Status:** verified
 
-- [ ] **P2.T1: Admin fetch button component** — covers: FR-2
-  - [ ] **P2.T1.1: Build and wire the button** — custom UI field component next to the existing admin actions pattern; reads the form's ISBN, disables while in flight or when ISBN is empty, surfaces success/error inline
-- [ ] **P2.T2: Fill-empties apply and cover import** — covers: FR-4, FR-5
-  - [ ] **P2.T2.1: Apply fetched values fill-empties-only** — default-locale title and author filled only when empty; existing values preserved (AC-2)
-  - [ ] **P2.T2.2: Import cover into Media** — server-side download into the normal Payload upload pipeline with title/author alt text, assigned only when `coverImage` is empty; download failure leaves the review unchanged (AC-1, AC-5); unit tests over empty vs prefilled fixtures
+- [x] **P2.T1: Admin fetch button component** — covers: FR-2
+  - [x] **P2.T1.1: Build and wire the button** — custom UI field component next to the existing admin actions pattern; reads the form's ISBN, disables while in flight or when ISBN is empty, surfaces success/error inline
+- [x] **P2.T2: Fill-empties apply and cover import** — covers: FR-4, FR-5
+  - [x] **P2.T2.1: Apply fetched values fill-empties-only** — default-locale title and author filled only when empty; existing values preserved (AC-2)
+  - [x] **P2.T2.2: Import cover into Media** — server-side download into the normal Payload upload pipeline with title/author alt text, assigned only when `coverImage` is empty; download failure leaves the review unchanged (AC-1, AC-5); unit tests over empty vs prefilled fixtures
+
+**Result:** verified
+**Checkpoint:** 02e375f
+**Evidence:** conductor/tracks/20261210-isbn-book-enrichment/verification/phase-2.md
 
 <!--
 The primary appends after acceptance:
