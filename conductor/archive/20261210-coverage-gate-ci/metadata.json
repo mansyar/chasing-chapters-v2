@@ -1,0 +1,31 @@
+{
+	"id": "20261210-coverage-gate-ci",
+	"title": "Enforce the 80% New-Code Coverage Gate in CI",
+	"type": "chore",
+	"status": "complete",
+	"priority": "high",
+	"depends_on": [],
+	"created_at": "2026-12-10T01:45:18Z",
+	"updated_at": "2026-12-10T13:47:03Z",
+	"spec": "spec.md",
+	"plan": "plan.md",
+	"branch": "t3/coverage-gate-ci",
+	"base_branch": "main",
+	"base_sha": "6efcf637c2b3d109da3be94f462a2cef83d839ad",
+	"progress": {
+		"phases_total": 1,
+		"phases_verified": 1,
+		"tasks_total": 3,
+		"tasks_done": 3
+	},
+	"last_checkpoint": "243be21",
+	"review_verdict": "PASS WITH FINDINGS",
+	"review_rounds": 1,
+	"doc_sync": "done",
+	"pr_url": "https://github.com/mansyar/chasing-chapters-v2/pull/46",
+	"reverted_at": null,
+	"revert_commit": null,
+	"revert_pr_url": null,
+	"archived_at": "2026-12-10T13:47:03Z",
+	"archive_path": "conductor/archive/20261210-coverage-gate-ci"
+}
