@@ -5,6 +5,7 @@ import {
 	recordEnglishChangeTime,
 	translateReview,
 } from "../hooks/translateReview";
+import { handleImportCoverRequest } from "../lib/cover-import";
 import { normalizeLocale } from "../lib/i18n/locale";
 import { normalizeStoredIsbn, validateIsbnField } from "../lib/isbn";
 import { handleIsbnLookupRequest } from "../lib/open-library";
@@ -86,6 +87,20 @@ export const Reviews: CollectionConfig = {
 			path: "/isbn-lookup",
 			method: "post",
 			handler: async (req) => handleIsbnLookupRequest(req),
+		},
+		{
+			// Cover import (FR-5): downloads the Open Library cover the
+			// admin accepted and creates it as a Media document through the
+			// normal upload pipeline, returning its id for the form. POST
+			// body: `{ "coverUrl": "...", "isbn13"?: string, "title"?: string,
+			// "author"?: string, "reviewId"?: number }` — same guard as the
+			// lookup (writer own-review only when a review is named), and the
+			// URL is validated to the covers host before any fetch. The
+			// guard, body parsing, and download live in
+			// `handleImportCoverRequest` (mirrors isbn-lookup).
+			path: "/import-cover",
+			method: "post",
+			handler: async (req) => handleImportCoverRequest(req),
 		},
 	],
 	access: {
@@ -325,6 +340,17 @@ export const Reviews: CollectionConfig = {
 				components: {
 					Field:
 						"/collections/Reviews/admin/RetranslateButton#RetranslateButton",
+				},
+			},
+		},
+		{
+			name: "isbnFetchAction",
+			type: "ui",
+			label: "Fetch by ISBN",
+			admin: {
+				position: "sidebar",
+				components: {
+					Field: "/collections/Reviews/admin/IsbnFetchButton#IsbnFetchButton",
 				},
 			},
 		},
