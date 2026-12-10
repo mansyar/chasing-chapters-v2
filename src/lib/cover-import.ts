@@ -479,3 +479,178 @@ export function buildIsbnFillPatch(
 
 	return { entries, filled };
 }
+
+/**
+ * Coerce a Payload document id (a number, or a digits-only string from the
+ * admin route) to the numeric review id the endpoints expect.
+ */
+export function documentIdToReviewId(value: unknown): number | undefined {
+	if (typeof value === "number") {
+		return Number.isInteger(value) ? value : undefined;
+	}
+	if (typeof value === "string" && /^\d+$/.test(value)) {
+		return Number(value);
+	}
+	return undefined;
+}
+
+export interface FetchIsbnBookInput {
+	snapshot: Omit<ReviewFormSnapshot, "titleIsDefaultLocale"> & {
+		isbn: unknown;
+		/** Locale currently being edited (from `useLocale().code`). */
+		localeCode?: unknown;
+		/** Raw localization config (from `useConfig().config.localization`). */
+		localization?: unknown;
+	};
+	reviewId?: number;
+	/** Injectable fetch for tests; defaults to the global fetch. */
+	fetchFn?: typeof fetch;
+}
+
+/**
+ * Outcome of the admin button's fetch flow. On success, `patch` is the
+ * fill-empties descriptor to dispatch (possibly empty) and `hasCover` mirrors
+ * the lookup so the button can phrase its feedback. On failure, `error` is
+ * the inline message to show and NO patch is produced — in particular a
+ * failed cover import applies nothing at all (FR-6).
+ */
+export type FetchIsbnBookResult =
+	| { ok: true; patch: IsbnFillPatch; hasCover: boolean }
+	| { ok: false; error: string };
+
+async function readJsonObject(
+	res: Response,
+): Promise<Record<string, unknown> | null> {
+	try {
+		const body: unknown = await res.json();
+		return isRecord(body) ? body : null;
+	} catch {
+		return null;
+	}
+}
+
+function postJson(
+	fetchFn: typeof fetch,
+	path: string,
+	payload: unknown,
+): Promise<Response> {
+	return fetchFn(path, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
+}
+
+const LOOKUP_FAILED = (status: number): FetchIsbnBookResult => ({
+	ok: false,
+	error: `Lookup failed (${status})`,
+});
+
+/**
+ * The "Fetch by ISBN" flow, extracted from the admin button so it is
+ * unit-testable with an injected fetch: look the ISBN up, import the cover
+ * server-side when the book has one and the form has none, then build the
+ * fill-empties patch. Never throws; every failure is an `ok: false` result
+ * carrying the message to display, and no patch is returned on failure.
+ */
+export async function fetchIsbnBook(
+	input: FetchIsbnBookInput,
+): Promise<FetchIsbnBookResult> {
+	const isbn =
+		typeof input.snapshot.isbn === "string" ? input.snapshot.isbn : "";
+	if (isbn.trim() === "") {
+		return { ok: false, error: "Enter an ISBN first" };
+	}
+	const fetchFn = input.fetchFn ?? fetch;
+
+	let lookupRecord: Record<string, unknown> | null;
+	let lookupStatus = 0;
+	try {
+		const res = await postJson(fetchFn, "/api/reviews/isbn-lookup", {
+			isbn,
+			reviewId: input.reviewId,
+		});
+		lookupStatus = res.status;
+		lookupRecord = await readJsonObject(res);
+	} catch {
+		return {
+			ok: false,
+			error: "Could not reach the server. Please try again.",
+		};
+	}
+	if (lookupRecord === null) {
+		return LOOKUP_FAILED(lookupStatus);
+	}
+	if (lookupRecord.ok !== true) {
+		const serverError = lookupRecord.error;
+		return typeof serverError === "string" && serverError !== ""
+			? { ok: false, error: serverError }
+			: LOOKUP_FAILED(lookupStatus);
+	}
+
+	const { title, author, hasCover, coverUrl } = lookupRecord;
+	if (
+		typeof title !== "string" ||
+		typeof author !== "string" ||
+		typeof hasCover !== "boolean" ||
+		(hasCover && (typeof coverUrl !== "string" || coverUrl === ""))
+	) {
+		return {
+			ok: false,
+			error: "Lookup returned unexpected data. Please try again.",
+		};
+	}
+
+	let mediaId: number | string | null = null;
+	if (
+		hasCover &&
+		typeof coverUrl === "string" &&
+		isEmptyUploadValue(input.snapshot.coverImage)
+	) {
+		let importRecord: Record<string, unknown> | null;
+		try {
+			const res = await postJson(fetchFn, "/api/reviews/import-cover", {
+				coverUrl,
+				isbn13:
+					typeof lookupRecord.isbn13 === "string"
+						? lookupRecord.isbn13
+						: undefined,
+				title,
+				author,
+				reviewId: input.reviewId,
+			});
+			importRecord = await readJsonObject(res);
+		} catch {
+			importRecord = null;
+		}
+		const importedId = importRecord?.mediaId;
+		if (
+			importRecord?.ok !== true ||
+			(typeof importedId !== "number" && typeof importedId !== "string") ||
+			(typeof importedId === "string" && importedId.trim() === "")
+		) {
+			const serverError = importRecord?.error;
+			return {
+				ok: false,
+				error:
+					typeof serverError === "string" && serverError !== ""
+						? serverError
+						: "Cover import failed — nothing was filled. Please try again.",
+			};
+		}
+		mediaId = importedId;
+	}
+
+	const localization = input.snapshot.localization;
+	const defaultLocale = isRecord(localization)
+		? localization.defaultLocale
+		: undefined;
+	const titleIsDefaultLocale =
+		typeof defaultLocale !== "string" ||
+		input.snapshot.localeCode === defaultLocale;
+	const patch = buildIsbnFillPatch(
+		{ ...input.snapshot, titleIsDefaultLocale },
+		{ title, author, hasCover, mediaId },
+	);
+	return { ok: true, patch, hasCover };
+}

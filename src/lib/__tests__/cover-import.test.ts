@@ -4,6 +4,8 @@ import {
 	buildCoverAlt,
 	buildIsbnFillPatch,
 	type CoverImportUser,
+	documentIdToReviewId,
+	fetchIsbnBook,
 	handleImportCoverRequest,
 	importCoverForUser,
 	isEmptyUploadValue,
@@ -751,5 +753,276 @@ describe("buildIsbnFillPatch", () => {
 		expect(isEmptyUploadValue("   ")).toBe(true);
 		expect(isEmptyUploadValue(42)).toBe(false);
 		expect(isEmptyUploadValue({ id: 42 })).toBe(false);
+	});
+});
+
+function jsonResponse(body: unknown, status = 200): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { "Content-Type": "application/json" },
+	});
+}
+
+function routedFetch(
+	routes: Record<string, () => Response | Promise<Response>>,
+) {
+	return mockFetch((url) => {
+		for (const [needle, handler] of Object.entries(routes)) {
+			if (url.includes(needle)) {
+				return handler();
+			}
+		}
+		throw new Error(`unexpected fetch: ${url}`);
+	});
+}
+
+function requestBody(call: CapturedCall): Record<string, unknown> {
+	return JSON.parse(String(call.init?.body)) as Record<string, unknown>;
+}
+
+const LOOKUP_OK = {
+	ok: true,
+	httpStatus: 200,
+	isbn13: ISBN13,
+	title: "A Test Book",
+	author: "Jane Doe",
+	coverUrl: COVER_URL,
+	hasCover: true,
+};
+
+const baseSnapshot = {
+	isbn: ISBN13,
+	title: "",
+	bookAuthor: "",
+	coverImage: null,
+	localeCode: "en",
+	localization: { defaultLocale: "en" },
+};
+
+describe("fetchIsbnBook", () => {
+	test("fills title, author and cover; asserts lookup and import request bodies", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse({ ok: true, httpStatus: 200, mediaId: 42 }),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			reviewId: 7,
+			fetchFn,
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(result.hasCover).toBe(true);
+		expect(result.patch.filled).toEqual(["title", "bookAuthor", "coverImage"]);
+		expect(result.patch.entries.coverImage?.value).toBe(42);
+		expect(calls.map((call) => call.url)).toEqual([
+			"/api/reviews/isbn-lookup",
+			"/api/reviews/import-cover",
+		]);
+		expect(requestBody(calls[0])).toEqual({ isbn: ISBN13, reviewId: 7 });
+		expect(requestBody(calls[1])).toEqual({
+			coverUrl: COVER_URL,
+			isbn13: ISBN13,
+			title: "A Test Book",
+			author: "Jane Doe",
+			reviewId: 7,
+		});
+	});
+
+	test("preserves prefilled fields and does not import a cover when one is set", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse({ ok: true, httpStatus: 200, mediaId: 42 }),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: {
+				...baseSnapshot,
+				title: "Mine",
+				bookAuthor: "Someone Else",
+				coverImage: 9,
+			},
+			fetchFn,
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(result.patch.filled).toEqual([]);
+		expect(calls).toHaveLength(1);
+	});
+
+	test("skips the title outside the default locale but fills author and cover", async () => {
+		const { fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse({ ok: true, httpStatus: 200, mediaId: 42 }),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: { ...baseSnapshot, localeCode: "de" },
+			fetchFn,
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(result.patch.filled).toEqual(["bookAuthor", "coverImage"]);
+		expect(result.patch.entries.title).toBeUndefined();
+	});
+
+	test("lookup HTTP failure surfaces the server error and makes no patch", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () =>
+				jsonResponse({ ok: false, error: "Book not found" }, 404),
+		});
+		const result = await fetchIsbnBook({ snapshot: baseSnapshot, fetchFn });
+		expect(result).toEqual({ ok: false, error: "Book not found" });
+		expect(calls).toHaveLength(1);
+	});
+
+	test("malformed lookup results are rejected", async () => {
+		const wrongTypes = routedFetch({
+			"isbn-lookup": () =>
+				jsonResponse({
+					ok: true,
+					title: 42,
+					author: "Jane Doe",
+					hasCover: false,
+				}),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			fetchFn: wrongTypes.fetchFn,
+		});
+		expect(result.ok).toBe(false);
+		if (result.ok) {
+			throw new Error("expected failure");
+		}
+		expect(result.error).toContain("unexpected data");
+
+		const notJson = routedFetch({
+			"isbn-lookup": () => new Response("not json", { status: 200 }),
+		});
+		const second = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			fetchFn: notJson.fetchFn,
+		});
+		expect(second).toEqual({ ok: false, error: "Lookup failed (200)" });
+	});
+
+	test("a thrown lookup fetch reports an unreachable server", async () => {
+		const { fetchFn } = routedFetch({
+			"isbn-lookup": () => {
+				throw new Error("network down");
+			},
+		});
+		const result = await fetchIsbnBook({ snapshot: baseSnapshot, fetchFn });
+		expect(result).toEqual({
+			ok: false,
+			error: "Could not reach the server. Please try again.",
+		});
+	});
+
+	test("cover import failure after a good lookup returns NO patch (FR-6)", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse(
+					{ ok: false, error: "Cover download failed. Please try again later" },
+					502,
+				),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			reviewId: 7,
+			fetchFn,
+		});
+		expect(result).toEqual({
+			ok: false,
+			error: "Cover download failed. Please try again later",
+		});
+		expect("patch" in result).toBe(false);
+		expect(calls).toHaveLength(2);
+		expect(requestBody(calls[1])).toEqual({
+			coverUrl: COVER_URL,
+			isbn13: ISBN13,
+			title: "A Test Book",
+			author: "Jane Doe",
+			reviewId: 7,
+		});
+	});
+
+	test("a thrown import fetch fails with the FR-6 message and no patch", async () => {
+		const { fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () => {
+				throw new Error("network down");
+			},
+		});
+		const result = await fetchIsbnBook({ snapshot: baseSnapshot, fetchFn });
+		expect(result).toEqual({
+			ok: false,
+			error: "Cover import failed — nothing was filled. Please try again.",
+		});
+		expect("patch" in result).toBe(false);
+	});
+
+	test("no-cover success fills text fields and flags hasCover false", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () =>
+				jsonResponse({ ...LOOKUP_OK, hasCover: false, coverUrl: null }),
+		});
+		const result = await fetchIsbnBook({ snapshot: baseSnapshot, fetchFn });
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(result.hasCover).toBe(false);
+		expect(result.patch.filled).toEqual(["title", "bookAuthor"]);
+		expect(calls).toHaveLength(1);
+	});
+
+	test("nothing-to-fill when every field is already set and there is no cover", async () => {
+		const { fetchFn } = routedFetch({
+			"isbn-lookup": () =>
+				jsonResponse({ ...LOOKUP_OK, hasCover: false, coverUrl: null }),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: {
+				...baseSnapshot,
+				title: "Mine",
+				bookAuthor: "Someone Else",
+				coverImage: 9,
+			},
+			fetchFn,
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(result.patch.filled).toEqual([]);
+		expect(result.patch.entries).toEqual({});
+	});
+
+	test("empty ISBN short-circuits before any request", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: { ...baseSnapshot, isbn: "   " },
+			fetchFn,
+		});
+		expect(result).toEqual({ ok: false, error: "Enter an ISBN first" });
+		expect(calls).toHaveLength(0);
+	});
+});
+
+describe("documentIdToReviewId", () => {
+	test("accepts integers and digits-only strings, rejects everything else", () => {
+		expect(documentIdToReviewId(7)).toBe(7);
+		expect(documentIdToReviewId("7")).toBe(7);
+		expect(documentIdToReviewId("7x")).toBeUndefined();
+		expect(documentIdToReviewId(1.5)).toBeUndefined();
+		expect(documentIdToReviewId(null)).toBeUndefined();
+		expect(documentIdToReviewId(undefined)).toBeUndefined();
+		expect(documentIdToReviewId({ id: 7 })).toBeUndefined();
 	});
 });
