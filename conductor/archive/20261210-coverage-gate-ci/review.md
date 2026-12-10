@@ -99,7 +99,8 @@ passes locally (Windows file order runs it first). `ci.yml` is
 pull-request-only, so no `main` CI comparison exists.
 
 Deviation fix (test-only, no product change): the assertion now checks the
-semantics — `versions` has only the `drafts` key and drafts is truthy —
-instead of the pre-sanitization literal shape. Verified locally both ways
-(preload simulating sanitization: 7/7 pass; normal: 7/7 pass); full suite
-1007 pass / 0 fail; typecheck and lint exit 0.
+semantics — drafts is truthy — instead of the pre-sanitization literal shape
+(sanitization also adds a `maxPerDoc` default key, seen on the first fix
+attempt in CI run 48465488039). Verified locally both ways (preload
+simulating sanitization incl. `maxPerDoc`: 7/7 pass; normal: 7/7 pass);
+full suite 1007 pass / 0 fail; typecheck and lint exit 0.

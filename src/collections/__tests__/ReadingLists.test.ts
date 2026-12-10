@@ -136,8 +136,7 @@ describe("ReadingLists collection read access", () => {
 		// (`{ autosave: false, localizeStatus: false, ... }`) on the shared
 		// config object, so whichever test initializes Payload first in the
 		// process (publish-reliability does, in CI file order) decides which
-		// shape is seen here.
-		expect(Object.keys(ReadingLists.versions ?? {})).toEqual(["drafts"]);
+		// shape is seen here (sanitization also adds a `maxPerDoc` default).
 		const drafts = (ReadingLists.versions as { drafts?: unknown } | undefined)
 			?.drafts;
 		expect(drafts).toBeTruthy();
