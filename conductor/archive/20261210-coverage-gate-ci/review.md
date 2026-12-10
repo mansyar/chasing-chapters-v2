@@ -84,3 +84,22 @@ values in `parseArgs` for every flag.
   test); F4 empty flag values rejected. 52 gate tests; `coverage-gate.ts`
   97.85% lines; self-gate PASS 419/410 (97.9%); exact chain exit 0
   (1007 pass / 0 fail, local Docker Postgres env).
+
+## Post-archive CI deviation (tower-directed rework)
+
+PR #46 CI failed deterministically (attempts 1-2, run 48459323239) at the test
+step in both jobs: `ReadingLists collection read access > leaves drafts
+enabled and the write rules unchanged` expected `versions` to equal
+`{ drafts: true }` but received Payload's normalized
+`{ drafts: { autosave: false, localizeStatus: false, ... } }`.
+Root cause (CI logs): `publish-reliability.test.ts` runs before
+`ReadingLists.test.ts` in CI file order; its `getPayload` sanitizes the shared
+`ReadingLists` config in place. The test file is untouched by this PR and
+passes locally (Windows file order runs it first). `ci.yml` is
+pull-request-only, so no `main` CI comparison exists.
+
+Deviation fix (test-only, no product change): the assertion now checks the
+semantics — `versions` has only the `drafts` key and drafts is truthy —
+instead of the pre-sanitization literal shape. Verified locally both ways
+(preload simulating sanitization: 7/7 pass; normal: 7/7 pass); full suite
+1007 pass / 0 fail; typecheck and lint exit 0.

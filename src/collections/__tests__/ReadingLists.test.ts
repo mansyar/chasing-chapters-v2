@@ -131,7 +131,16 @@ describe("ReadingLists collection read access", () => {
 
 	it("leaves drafts enabled and the write rules unchanged", async () => {
 		// Drafts are the feature; who may read them was the defect.
-		expect(ReadingLists.versions).toEqual({ drafts: true });
+		// Assert the semantics, not the literal shape: Payload's config
+		// sanitization rewrites `drafts: true` to a normalized object
+		// (`{ autosave: false, localizeStatus: false, ... }`) on the shared
+		// config object, so whichever test initializes Payload first in the
+		// process (publish-reliability does, in CI file order) decides which
+		// shape is seen here.
+		expect(Object.keys(ReadingLists.versions ?? {})).toEqual(["drafts"]);
+		const drafts = (ReadingLists.versions as { drafts?: unknown } | undefined)
+			?.drafts;
+		expect(drafts).toBeTruthy();
 
 		expect(await createAccess({ req: { user: null } })).toBe(false);
 		expect(await createAccess({ req: { user: writer } })).toBe(true);
