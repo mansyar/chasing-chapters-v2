@@ -356,3 +356,51 @@ export async function lookupBookForUser(args: {
 		timeoutMs: args.timeoutMs,
 	});
 }
+
+/** Minimal request shape the Reviews `/isbn-lookup` endpoint needs. */
+export interface IsbnLookupRequestLike {
+	payload?: Payload | null;
+	user?: LookupUser | null;
+	json?: () => Promise<unknown>;
+	body?: unknown;
+}
+
+/**
+ * HTTP adapter for the Reviews `POST /isbn-lookup` endpoint: parses the JSON
+ * body (`{ isbn, reviewId? }`, falling back to a pre-parsed `body`), then
+ * delegates to `lookupBookForUser` and mirrors its typed result as the HTTP
+ * response. Malformed JSON and non-object bodies are `invalid_request`;
+ * every other outcome (auth, lookup success/failure) passes through with its
+ * own status. Extracted from the collection config so the endpoint logic is
+ * testable without importing the whole Reviews collection.
+ */
+export async function handleIsbnLookupRequest(
+	req: IsbnLookupRequestLike,
+	options: OpenLibraryLookupOptions = {},
+): Promise<Response> {
+	let body: unknown;
+	try {
+		body = typeof req.json === "function" ? await req.json() : req.body;
+	} catch {
+		const result = errorResult(400, "invalid_request", "Invalid JSON body");
+		return Response.json(result, { status: result.httpStatus });
+	}
+	const record = isRecord(body) ? body : null;
+	if (record === null) {
+		const result = errorResult(
+			400,
+			"invalid_request",
+			"Expected a JSON body with an isbn",
+		);
+		return Response.json(result, { status: result.httpStatus });
+	}
+	const result = await lookupBookForUser({
+		payload: req.payload,
+		user: req.user,
+		isbn: record.isbn ?? record.isbn13 ?? null,
+		reviewId: record.reviewId ?? record.id ?? null,
+		fetchFn: options.fetchFn,
+		timeoutMs: options.timeoutMs,
+	});
+	return Response.json(result, { status: result.httpStatus });
+}

@@ -7,7 +7,7 @@ import {
 } from "../hooks/translateReview";
 import { normalizeLocale } from "../lib/i18n/locale";
 import { normalizeStoredIsbn, validateIsbnField } from "../lib/isbn";
-import { lookupBookForUser } from "../lib/open-library";
+import { handleIsbnLookupRequest } from "../lib/open-library";
 import { publishedAndVisibleWhere } from "../lib/publish-visibility";
 import { retranslateReview } from "../lib/retranslate";
 import {
@@ -80,55 +80,12 @@ export const Reviews: CollectionConfig = {
 			// Library title, authors, and the largest cover for the admin UI
 			// to offer as fill-ins. POST body: `{ "isbn": "...", "reviewId"?: number }`
 			// — `reviewId` is optional because a new review has no id yet;
-			// when given, a writer may only use their own review. The guard
-			// and mapping live in `lookupBookForUser` (mirrors retranslate).
+			// when given, a writer may only use their own review. The guard,
+			// body parsing, and mapping live in `handleIsbnLookupRequest`
+			// (mirrors retranslate).
 			path: "/isbn-lookup",
 			method: "post",
-			handler: async (req) => {
-				let body: unknown;
-				try {
-					const requestBody = req as unknown as {
-						json?: () => Promise<unknown>;
-						body?: unknown;
-					};
-					body =
-						typeof requestBody.json === "function"
-							? await requestBody.json()
-							: requestBody.body;
-				} catch {
-					return Response.json(
-						{
-							ok: false,
-							httpStatus: 400,
-							errorCode: "invalid_request",
-							error: "Invalid JSON body",
-						},
-						{ status: 400 },
-					);
-				}
-				const record =
-					typeof body === "object" && body !== null && !Array.isArray(body)
-						? (body as Record<string, unknown>)
-						: null;
-				if (record === null) {
-					return Response.json(
-						{
-							ok: false,
-							httpStatus: 400,
-							errorCode: "invalid_request",
-							error: "Expected a JSON body with an isbn",
-						},
-						{ status: 400 },
-					);
-				}
-				const result = await lookupBookForUser({
-					payload: req.payload,
-					user: req.user,
-					isbn: record.isbn ?? record.isbn13 ?? null,
-					reviewId: record.reviewId ?? record.id ?? null,
-				});
-				return Response.json(result, { status: result.httpStatus });
-			},
+			handler: async (req) => handleIsbnLookupRequest(req),
 		},
 	],
 	access: {

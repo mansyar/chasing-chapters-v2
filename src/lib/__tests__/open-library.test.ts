@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { Payload } from "payload";
 import {
+	handleIsbnLookupRequest,
+	type IsbnLookupRequestLike,
 	type LookupUser,
 	lookupBookByIsbn,
 	lookupBookForUser,
@@ -357,4 +359,153 @@ describe("lookupBookForUser authorization (AC-6)", () => {
 			expect(calls).toHaveLength(0);
 		},
 	);
+});
+
+describe("handleIsbnLookupRequest (Reviews endpoint adapter)", () => {
+	function lookupRequest(
+		overrides: Partial<IsbnLookupRequestLike> = {},
+	): IsbnLookupRequestLike {
+		return {
+			user: ADMIN,
+			json: async () => ({ isbn: ISBN13 }),
+			...overrides,
+		};
+	}
+
+	test("rejects an invalid JSON body without fetching", async () => {
+		const { calls, fetchFn } = bookFetch();
+		const response = await handleIsbnLookupRequest(
+			lookupRequest({
+				json: async () => {
+					throw new Error("Unexpected token");
+				},
+			}),
+			{ fetchFn },
+		);
+		expect(response.status).toBe(400);
+		expect(await response.json()).toMatchObject({
+			ok: false,
+			httpStatus: 400,
+			errorCode: "invalid_request",
+			error: "Invalid JSON body",
+		});
+		expect(calls).toHaveLength(0);
+	});
+
+	test("rejects non-object bodies without fetching", async () => {
+		const bodies: unknown[] = ["text", 42, null, [1, 2], undefined];
+		for (const body of bodies) {
+			const { calls, fetchFn } = bookFetch();
+			const response = await handleIsbnLookupRequest(
+				lookupRequest({ json: async () => body }),
+				{ fetchFn },
+			);
+			expect(response.status).toBe(400);
+			expect(await response.json()).toMatchObject({
+				ok: false,
+				httpStatus: 400,
+				errorCode: "invalid_request",
+				error: "Expected a JSON body with an isbn",
+			});
+			expect(calls).toHaveLength(0);
+		}
+	});
+
+	test("delegates a successful lookup and mirrors the result as HTTP 200", async () => {
+		const { calls, fetchFn } = bookFetch();
+		const response = await handleIsbnLookupRequest(
+			lookupRequest({ json: async () => ({ isbn: "978-0-306-40615-7" }) }),
+			{ fetchFn },
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			ok: true,
+			httpStatus: 200,
+			isbn13: ISBN13,
+			title: "A Test Book",
+			authors: ["Jane Doe", "John Smith"],
+			author: "Jane Doe, John Smith",
+			coverUrl: LARGE_COVER,
+			coverId: 12345,
+			hasCover: true,
+		});
+		expect(calls).toHaveLength(1);
+		expect(calls[0]?.url).toContain(`bibkeys=ISBN:${ISBN13}`);
+	});
+
+	test("falls back to a pre-parsed body and the isbn13 alias", async () => {
+		const { fetchFn } = bookFetch();
+		const response = await handleIsbnLookupRequest(
+			lookupRequest({ json: undefined, body: { isbn13: ISBN13 } }),
+			{ fetchFn },
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			ok: true,
+			title: "A Test Book",
+		});
+	});
+
+	test("passes reviewId through (id alias) for the writer-own-review guard", async () => {
+		const { payload, calls: payloadCalls } = mockPayload({
+			7: { author: WRITER.id },
+		});
+		const { fetchFn } = bookFetch();
+		const response = await handleIsbnLookupRequest(
+			lookupRequest({
+				payload,
+				user: WRITER,
+				json: async () => ({ isbn: ISBN13, id: 7 }),
+			}),
+			{ fetchFn },
+		);
+		expect(response.status).toBe(200);
+		expect(payloadCalls).toEqual([{ id: 7 }]);
+	});
+
+	test("passes auth and validation errors through without fetching", async () => {
+		const unauthenticated = bookFetch();
+		const unauthorized = await handleIsbnLookupRequest(
+			lookupRequest({ user: null }),
+			{ fetchFn: unauthenticated.fetchFn },
+		);
+		expect(unauthorized.status).toBe(401);
+		expect(await unauthorized.json()).toMatchObject({
+			ok: false,
+			httpStatus: 401,
+			errorCode: "unauthorized",
+		});
+		expect(unauthenticated.calls).toHaveLength(0);
+
+		const { payload } = mockPayload({ 8: { author: 999 } });
+		const forbiddenFetch = bookFetch();
+		const forbidden = await handleIsbnLookupRequest(
+			lookupRequest({
+				payload,
+				user: WRITER,
+				json: async () => ({ isbn: ISBN13, reviewId: 8 }),
+			}),
+			{ fetchFn: forbiddenFetch.fetchFn },
+		);
+		expect(forbidden.status).toBe(403);
+		expect(await forbidden.json()).toMatchObject({
+			ok: false,
+			httpStatus: 403,
+			errorCode: "forbidden",
+		});
+		expect(forbiddenFetch.calls).toHaveLength(0);
+
+		const invalidFetch = bookFetch();
+		const invalid = await handleIsbnLookupRequest(
+			lookupRequest({ json: async () => ({ isbn: "9780306406158" }) }),
+			{ fetchFn: invalidFetch.fetchFn },
+		);
+		expect(invalid.status).toBe(400);
+		expect(await invalid.json()).toMatchObject({
+			ok: false,
+			httpStatus: 400,
+			errorCode: "invalid_isbn",
+		});
+		expect(invalidFetch.calls).toHaveLength(0);
+	});
 });
