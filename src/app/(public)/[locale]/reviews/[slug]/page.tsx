@@ -478,7 +478,7 @@ export default async function ReviewPage({ params }: PageProps) {
 									>
 										"{item.quote}"
 										{item.page && (
-											<footer className="text-sm not-italic mt-2 text-muted-foreground/60">
+											<footer className="text-sm not-italic mt-2 text-muted-foreground">
 												—{" "}
 												{formatMessage(dictionary.reviewPage, {
 													page: item.page,
@@ -543,7 +543,14 @@ export default async function ReviewPage({ params }: PageProps) {
 													// 6-digit hex. Alpha weights match the old
 													// suffixes: 0x20/255 ≈ 12.5%, 0x40/255 ≈ 25%.
 													backgroundColor: `color-mix(in srgb, ${mood.color} 12.5%, transparent)`,
-													color: mood.color,
+													// Raw mood colours are decorative pastels
+													// (1.4:1–2.3:1 as text on their own tint), so
+													// the label mixes the colour toward
+													// `--foreground`: 40% keeps ≥5.7:1 in the
+													// light theme for every seed mood and
+													// lightens toward the dark foreground in
+													// dark mode instead of sinking into it.
+													color: `color-mix(in srgb, ${mood.color} 40%, var(--foreground))`,
 													borderColor: `color-mix(in srgb, ${mood.color} 25%, transparent)`,
 												}}
 											>

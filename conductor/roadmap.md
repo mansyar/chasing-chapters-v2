@@ -21,9 +21,6 @@
 
 | id | title | type | priority | depends_on | track | origin |
 | --- | --- | --- | --- | --- | --- | --- |
-| RM-003 | Adopt automated axe accessibility checks in E2E | chore | medium | — | — | user |
-| RM-004 | Add email capture and new-comment notifications | feature | medium | — | — | user |
-| RM-005 | Auto-translate Indonesian taxonomy and review titles | feature | medium | — | — | user |
 
 ## Later
 
@@ -38,3 +35,5 @@
 | id | title | reason |
 | --- | --- | --- |
 | RM-002 | Automate verified Postgres backups and restore drills | abandoned after 20261210-postgres-backups-restore-drills (Coolify already automates Postgres backups to R2; user judged the verification/drill track unnecessary) |
+| RM-004 | Add email capture and new-comment notifications | dropped by user 2026-12-10 (email capture and comment notifications judged unnecessary) |
+| RM-005 | Auto-translate Indonesian taxonomy and review titles | dropped by user 2026-12-10 (auto-translating Indonesian taxonomy/titles judged unnecessary; hand-supplied ID values kept) |
