@@ -72,9 +72,13 @@
 - **Covers:** FR-5, AC-1, NFR-1
 - **Touches:** `src/lib/cover-import.ts`, `src/lib/__tests__/cover-import.test.ts`
 - **Verification:** targeted tests + `bun run typecheck && bun run lint` + coverage gate + primary manual browser rerun (real OL lookup + cover import + save persistence on the e2e fixture draft) PASS
-- **Status:** pending
+- **Status:** verified
 
-- [ ] **R2.T1: Bounded manual redirect following with hop allowlist** — fetch with `redirect: "manual"`, max 5 hops; each hop (and the `Location` resolution) must be `https:` with no userinfo and hostname in {`covers.openlibrary.org`, `archive.org`, `*.archive.org`}; initial-URL validation unchanged (strict covers host, request-supplied URLs never point at archive.org directly); terminal response keeps existing content-length/content-type/streaming-cap handling; update the `redirect: "error"` test; add tests: archive.org hop success, `*.archive.org` hop success, foreign-host 302 fails without fetching the foreign URL, excessive hops fail (FR-5, AC-1, NFR-1)
+- [x] **R2.T1: Bounded manual redirect following with hop allowlist** — fetch with `redirect: "manual"`, max 5 hops; each hop (and the `Location` resolution) must be `https:` with no userinfo and hostname in {`covers.openlibrary.org`, `archive.org`, `*.archive.org`}; initial-URL validation unchanged (strict covers host, request-supplied URLs never point at archive.org directly); terminal response keeps existing content-length/content-type/streaming-cap handling; update the `redirect: "error"` test; add tests: archive.org hop success, `*.archive.org` hop success, foreign-host 302 fails without fetching the foreign URL, excessive hops fail (FR-5, AC-1, NFR-1)
+
+**Result:** verified
+**Checkpoint:** 8d51cf5
+**Evidence:** conductor/tracks/20261210-isbn-book-enrichment/verification/phase-r2.md
 
 <!--
 
