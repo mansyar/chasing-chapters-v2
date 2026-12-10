@@ -81,17 +81,19 @@ Commit `00b1020` "feat(books): wire Fetch by ISBN button and cover import endpoi
 
 Placeholder env was set in the shell session only (no `.env` files, nothing
 committed): `DATABASE_URI`, `PAYLOAD_SECRET`, `R2_BUCKET`, `R2_ENDPOINT`,
-`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`.
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`. The
+`PAYLOAD_SECRET` placeholder must be at least 32 characters or `env.ts`
+throws at import.
 
 | Command | Result |
 | --- | --- |
-| `bun test src/lib/__tests__/cover-import.test.ts` | 45 pass, 0 fail, 126 expect() calls |
+| `bun test src/lib/__tests__/cover-import.test.ts` | 57 pass, 0 fail, 162 expect() calls |
 | `bun run typecheck` | ✓ No type errors in 292 files |
 | `bun run lint` | clean — checked 309 files, no fixes (after `bunx biome check --write` formatting of the two new/edited TS files) |
-| `bun test` (full suite) | 1108 pass, 1 fail, 4176 expect() calls — the single failure is the known pre-existing DB-dependent `publish reliability under a starved pool` (`28P01` under placeholder env), unrelated to this phase |
-| `bun run src/scripts/coverage-gate.ts --base main` | **PASS** — threshold 80%, overall 92.2% (523/567). `src/lib/cover-import.ts` 93.4% (226/242), `src/collections/Reviews.ts` 90.2% (37/41) |
+| `bun test` (full suite) | 1120 pass, 1 fail, 4209 expect() calls (1121 tests, 76 files) — the single failure is the known pre-existing DB-dependent `publish reliability under a starved pool` (`28P01` under placeholder env), unrelated to this phase |
+| `bun run src/scripts/coverage-gate.ts --base main` | **PASS** on fix commit `863ab55` — threshold 80%, overall 82.7% (630/762). `src/lib/cover-import.ts` 94.6% (333/352), `src/collections/Reviews.ts` 90.2% (37/41), `IsbnFetchButton.tsx` 85 changed / 0 covered (gate rule F2 counts logic-bearing files with no coverage entry as fully uncovered; the button's logic lives in `cover-import.ts`, see Round 2 below) |
 
-Test coverage added (`src/lib/__tests__/cover-import.test.ts`, 45 tests):
+Test coverage added (`src/lib/__tests__/cover-import.test.ts`, 57 tests):
 guard matrix (401/403 role/writer-ownership/404/400 invalid reviewId, all
 asserting zero fetch calls), URL validation (http, wrong host, lookalike
 subdomain, userinfo, unparseable), download failures (network throw, non-2xx,
@@ -100,7 +102,36 @@ timeout abort), happy-path Media create asserting collection/alt/file
 name/size/mimetype and req passthrough, filename rules, all alt-text variants,
 adapter body handling, and the pure fill matrix (fill empties, never
 overwrite, whitespace-only = empty, non-default-locale title skip, cover
-requires hasCover+mediaId+empty cover).
+requires hasCover+mediaId+empty cover), and the `fetchIsbnBook` orchestrator
+matrix with injected fake fetches (success fill with lookup/import request-body
+assertions, prefilled fields preserved with no import call, non-default-locale
+title skip, lookup HTTP failure surfacing the server error, malformed lookup
+bodies, thrown lookup/import fetches, import-cover failure returning NO patch
+(FR-6), no-cover path, nothing-to-fill path, empty-ISBN short-circuit) plus
+`documentIdToReviewId` coercion cases.
+
+## Round 2 — coverage gate fix
+
+Round 1 reported the gate PASS at 92.2% (523/567). That run predated
+`IsbnFetchButton.tsx` entering the diff vs `main`: rule F2
+(`computeDiffCoverage` in `src/scripts/coverage-gate.ts`) counts every added
+line of a logic-bearing file under `src/collections/` with no bun-coverage
+entry as uncovered, so with the 210-line component included the primary's
+independent rerun on HEAD `38949c5` measured 67.3% — FAIL. The covered count
+(523) matched exactly; only the denominator was wrong in round 1. Honest
+correction recorded here.
+
+Fix (commit `863ab55`): the button's fetch flow moved into `cover-import.ts`
+as `fetchIsbnBook` (precedent: `src/components/admin/translation-poll.ts`) —
+an orchestrator taking the form snapshot (`isbn`, `title`, `bookAuthor`,
+`coverImage`, raw `localeCode` + `localization` for default-locale resolution,
+which now happens inside the orchestrator), a coerced `reviewId`, and an
+injectable fetch function; it returns a discriminated filled-patch/error
+result and never throws. The component is now thin wiring only (hooks, busy/
+feedback state, one `UPDATE_MANY` dispatch) at 85 lines, so the F2-uncovered
+denominator stays within budget while all logic is covered by the 12 new
+orchestrator tests. Gate on `863ab55`: PASS, 82.7% overall (630/762);
+`cover-import.ts` 94.6% (333/352).
 
 ## Deviations
 
