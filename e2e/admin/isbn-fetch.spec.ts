@@ -136,12 +136,16 @@ test.describe("Fetch by ISBN in the admin", () => {
 		).toBeVisible();
 		expect(importCoverCalls).toHaveLength(1);
 
-		// Save (draft or publish control), reload, and prove persistence.
-		await page
-			.getByRole("button", { name: /save draft|publish/i })
-			.first()
-			.click();
-		await page.waitForTimeout(2_000);
+		// Save Draft, await the update response, reload, and prove persistence.
+		const saveResponse = page.waitForResponse(
+			(response) =>
+				response.url().includes("/api/reviews/") &&
+				(response.request().method() === "PATCH" ||
+					response.request().method() === "POST"),
+		);
+		await page.getByRole("button", { name: "Save Draft" }).click();
+		const saveResult = await saveResponse;
+		expect(saveResult.ok()).toBe(true);
 		await page.goto(`${REVIEWS_ADMIN_PATH}/${draftId}`);
 		await expect(page.locator("#field-title input").first()).toHaveValue(
 			FETCHED_TITLE,
