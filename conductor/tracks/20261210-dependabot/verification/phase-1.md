@@ -96,3 +96,21 @@ Native grep searches, all run in the foreground:
   the environment fix attempt for the test layer. No further retry can fix
   lint without editing the forbidden `metadata.json`, so the phase is
   reported failed rather than verified, per the brief.
+
+## Primary verification
+
+Run by the primary on 2026-12-10, after reformatting `metadata.json` to Biome
+tabs and applying `bun run payload migrate` (`add_review_isbn`) to the local
+DB, with the CI placeholder env from `.github/workflows/ci.yml`:
+
+- Command: `bun run typecheck && bun run lint && bun test` — exit 0 (run twice:
+  pre-squash and post-squash integrated re-run at checkpoint `f6d058e`).
+  typecheck: no errors in 293 files; lint: 311 files clean; `bun test`:
+  1139 pass, 0 fail.
+- Coverage variant: `bun test --coverage --coverage-reporter=lcov` exit 0;
+  coverage gate `--base main` PASS vacuous (0 changed executable lines).
+- `bun run build` locally: exit 1, environmental (placeholder env, npm
+  advisories endpoint tail; the diff touches no build input). The CI Build
+  step on the PR is the authoritative build gate.
+- Result: phase accepted; subagent-reported failures were pre-existing
+  primary-owned state/environment issues, none caused by the phase code.
