@@ -21,7 +21,7 @@
 
 | id | title | type | priority | depends_on | track | origin |
 | --- | --- | --- | --- | --- | --- | --- |
-| RM-003 | Adopt automated axe accessibility checks in E2E | chore | medium | — | — | user |
+| RM-003 | Adopt automated axe accessibility checks in E2E | chore | medium | — | 20261210-axe-accessibility-e2e | user |
 
 ## Later
 
