@@ -24,4 +24,4 @@
 - [x] **Track: Typography residuals** — [20261027-typography-residuals](./archive/20261027-typography-residuals/index.md) — refactor — low
 - [x] **Track: Review Reading Experience + TOC** — [20261027-reading-experience-toc](./archive/20261027-reading-experience-toc/index.md) — feature — medium
 - [x] **Track: Related Reviews Upgrade** - [20261027-related-reviews](./archive/20261027-related-reviews/index.md) - feature - high
-- [ ] **Track: Enforce the 80% New-Code Coverage Gate in CI** — [20261210-coverage-gate-ci](./tracks/20261210-coverage-gate-ci/index.md) — chore — high
+- [~] **Track: Enforce the 80% New-Code Coverage Gate in CI** — [20261210-coverage-gate-ci](./tracks/20261210-coverage-gate-ci/index.md) — chore — high

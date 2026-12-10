@@ -6,7 +6,7 @@
 
 **Type:** `chore`
 **Priority:** `high`
-**Branch:** `chore/20261210-coverage-gate-ci`
+**Branch:** `t3/coverage-gate-ci`
 **Depends on:** `none`
 
 ## Artifacts

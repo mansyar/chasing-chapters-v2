@@ -1,6 +1,6 @@
 # Enforce the 80% New-Code Coverage Gate in CI — Implementation Plan
 
-> **Branch:** `chore/20261210-coverage-gate-ci`
+> **Branch:** `t3/coverage-gate-ci`
 > **Base:** `main` @ `6efcf637c2b3d109da3be94f462a2cef83d839ad`
 >
 > Phase states are `pending`, `in_progress`, `verified`, `failed`, or `blocked`.
