@@ -41,7 +41,7 @@ commands:
   format: "bun run format"
   typecheck: "bun run typecheck"
   build: "bun run build"
-  verify_phase: "bun run typecheck && bun run lint && bun test"
+  verify_phase: "bun run typecheck && bun run lint && bun test --coverage --coverage-reporter=lcov && bun run src/scripts/coverage-gate.ts --base main"
 coverage:
   gate: 80
   scope: "new-code"
@@ -120,7 +120,7 @@ bun run build
 ### Before Committing
 
 ```bash
-bun run typecheck && bun run lint && bun test   # Full phase verification
+bun run typecheck && bun run lint && bun test --coverage --coverage-reporter=lcov && bun run src/scripts/coverage-gate.ts --base main   # Full phase verification (single coverage pass + diff-coverage gate; pass --base <ref> to override)
 ```
 
 ## Phase & Task Workflow
@@ -180,7 +180,7 @@ Playwright e2e flows.
 | static | `bun run lint` | yes |
 | static | `bun run typecheck` | yes |
 | static | `bun run build` | yes |
-| unit | `bun test` | yes |
+| unit | `bun test --coverage --coverage-reporter=lcov` (single pass) then `bun run src/scripts/coverage-gate.ts --base main` | yes |
 | e2e | `bun run test:e2e` | when the phase touches user-facing flows |
 
 ### Services and Fixtures
@@ -194,7 +194,7 @@ Playwright e2e flows.
 ### Pass Criteria
 
 - Every required command exits `0`.
-- The coverage gate (80%) is met for new logic-bearing code.
+- The coverage gate (80%) is met for new logic-bearing code: `bun test --coverage --coverage-reporter=lcov` runs once and `src/scripts/coverage-gate.ts` enforces >=80% diff-coverage of changed executable lines vs the base ref (fails closed on missing/malformed coverage data or an unavailable base).
 - Every acceptance criterion has a test or a documented evidence artifact.
 - No new Critical or High review findings remain.
 
