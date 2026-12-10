@@ -59,6 +59,7 @@
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
 		"@biomejs/biome": "^2.5.15",
 		"@next/bundle-analyzer": "16.4.2",
 		"@playwright/test": "^1.64.0",
