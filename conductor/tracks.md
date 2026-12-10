@@ -26,4 +26,4 @@
 - [x] **Track: Related Reviews Upgrade** - [20261027-related-reviews](./archive/20261027-related-reviews/index.md) - feature - high
 - [x] **Track: Enforce the 80% New-Code Coverage Gate in CI** — [20261210-coverage-gate-ci](./archive/20261210-coverage-gate-ci/index.md) — chore — high
 - [x] **Track: Enrich book metadata and covers via ISBN lookup** - [20261210-isbn-book-enrichment](./archive/20261210-isbn-book-enrichment/index.md) - feature - low
-- [~] **Track: Add Dependabot for npm, GitHub Actions, and Docker updates** — [20261210-dependabot](./tracks/20261210-dependabot/index.md) — chore — medium
+- [x] **Track: Add Dependabot for npm, GitHub Actions, and Docker updates** - [20261210-dependabot](./archive/20261210-dependabot/index.md) - chore - medium

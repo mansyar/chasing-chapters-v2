@@ -24,7 +24,6 @@
 | RM-003 | Adopt automated axe accessibility checks in E2E | chore | medium | — | — | user |
 | RM-004 | Add email capture and new-comment notifications | feature | medium | — | — | user |
 | RM-005 | Auto-translate Indonesian taxonomy and review titles | feature | medium | — | — | user |
-| RM-006 | Add Dependabot for npm, GitHub Actions, and Docker updates | chore | medium | — | [20261210-dependabot](./tracks/20261210-dependabot/index.md) | user |
 
 ## Later
 
