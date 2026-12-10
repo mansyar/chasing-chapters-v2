@@ -97,3 +97,18 @@ scripted Playwright driving the real admin UI with real Open Library calls
 
 The automated `admin-isbn-fetch` spec stays registered for CI once the Next
 security gate is resolved; this manual run is the R1.T6/R2 verification gate.
+
+## Addendum 2 (primary, 2026-12-10): CI rework — spec locators fixed
+
+CI run 48489125402 executed the spec (145 passed) and failed only case 1 at
+`isbn-fetch.spec.ts:119`: `locator.fill` timed out waiting for
+`#field-title input` on all retries. The Next.js advisory hypothesis does not
+hold in CI — the sibling `admin-review-schedule` specs passed seconds earlier
+on the same server, and the failure is locator-specific. Local probe against
+the dev server (e2e DB) confirmed the cause: the `#field-title`,
+`#field-bookAuthor`, and `#field-isbn` wrappers exist but contain zero
+`input` descendants in this Payload version, while `getByLabel("Title")`,
+`getByLabel("Book Author")`, and `getByLabel("ISBN")` resolve visible with
+correct values (the same label locators the manual verification used). The
+spec now uses label locators throughout; no feature code changed. Automated
+execution in CI is the verifying gate for this fix.

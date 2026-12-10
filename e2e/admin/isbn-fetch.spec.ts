@@ -113,8 +113,12 @@ test.describe("Fetch by ISBN in the admin", () => {
 		// Empty the three fields the fetch fills. The cover's remove button
 		// is server-rendered before React hydrates, so (like the schedule
 		// spec's clear button) click until the field actually empties.
-		const titleInput = page.locator("#field-title input").first();
-		const authorInput = page.locator("#field-bookAuthor input").first();
+		// Label locators, not `#field-*` wrappers: the localized title field
+		// renders under a per-locale wrapper id, so `#field-title input`
+		// never resolves (CI run 48489125402 timed out on it). The labels
+		// below are the ones proven against the real panel.
+		const titleInput = page.getByLabel("Title").first();
+		const authorInput = page.getByLabel("Book Author").first();
 		const coverField = page.locator("#field-coverImage");
 		await titleInput.fill("");
 		await authorInput.fill("");
@@ -125,7 +129,7 @@ test.describe("Fetch by ISBN in the admin", () => {
 			});
 		}).toPass();
 
-		await page.locator("#field-isbn input").fill(ISBN_TYPED);
+		await page.getByLabel("ISBN").first().fill(ISBN_TYPED);
 		await page.getByRole("button", { name: "Fetch by ISBN" }).click();
 
 		await expect(titleInput).toHaveValue(FETCHED_TITLE);
@@ -147,13 +151,11 @@ test.describe("Fetch by ISBN in the admin", () => {
 		const saveResult = await saveResponse;
 		expect(saveResult.ok()).toBe(true);
 		await page.goto(`${REVIEWS_ADMIN_PATH}/${draftId}`);
-		await expect(page.locator("#field-title input").first()).toHaveValue(
-			FETCHED_TITLE,
-		);
-		await expect(page.locator("#field-bookAuthor input").first()).toHaveValue(
+		await expect(page.getByLabel("Title").first()).toHaveValue(FETCHED_TITLE);
+		await expect(page.getByLabel("Book Author").first()).toHaveValue(
 			FETCHED_AUTHOR,
 		);
-		await expect(page.locator("#field-isbn input")).toHaveValue(ISBN_TYPED);
+		await expect(page.getByLabel("ISBN").first()).toHaveValue(ISBN_TYPED);
 		await expect(page.locator("#field-coverImage")).toContainText(
 			E2E_FIXTURE_COVER.filename,
 		);
@@ -170,12 +172,12 @@ test.describe("Fetch by ISBN in the admin", () => {
 		const reviewId = await getReviewIdBySlug(page, E2E_FIXTURE_REVIEW.slug);
 		await page.goto(`${REVIEWS_ADMIN_PATH}/${reviewId}`);
 
-		const titleInput = page.locator("#field-title input").first();
-		const authorInput = page.locator("#field-bookAuthor input").first();
+		const titleInput = page.getByLabel("Title").first();
+		const authorInput = page.getByLabel("Book Author").first();
 		await expect(titleInput).toHaveValue(E2E_FIXTURE_REVIEW.title);
 		await expect(authorInput).toHaveValue(E2E_FIXTURE_REVIEW.bookAuthor);
 
-		await page.locator("#field-isbn input").fill(ISBN_TYPED);
+		await page.getByLabel("ISBN").first().fill(ISBN_TYPED);
 		await page.getByRole("button", { name: "Fetch by ISBN" }).click();
 
 		await expect(
