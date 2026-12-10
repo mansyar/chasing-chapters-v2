@@ -52,14 +52,29 @@
 - **Covers:** FR-1, FR-2, FR-3, FR-4, FR-6, NFR-1, NFR-2, AC-1, AC-2
 - **Touches:** `src/lib/cover-import.ts`, `src/lib/__tests__/cover-import.test.ts`, `src/lib/isbn.ts`, `src/lib/__tests__/isbn.test.ts`, `src/lib/open-library.ts`, `src/lib/__tests__/open-library.test.ts`, `src/collections/Reviews/admin/IsbnFetchButton.tsx`, `e2e/admin/isbn-fetch.spec.ts`, `playwright.config.ts` (project registration only)
 - **Verification:** `bun run typecheck && bun run lint && bun test` + coverage gate PASS + isbn-fetch e2e spec PASS
+- **Status:** verified
+
+- [x] **R1.T1: Mid-flight overwrite race (F1)** — re-read fresh form snapshot before cover import and before patch build; patch built from freshest snapshot; tests mutating fields during injected fetch (FR-4, AC-2)
+- [x] **R1.T2: Redirect hardening (F2)** — cover download uses `redirect: "error"`; 3xx treated as upstream failure; 302-to-foreign-host test creates no Media (NFR-1)
+- [x] **R1.T3: Whitespace-only ISBN (F4)** — trim-empty treated as empty in normalize/validate; tests (FR-1)
+- [x] **R1.T4: Userinfo cover URL consistency (F5)** — lookup validator rejects userinfo like import validator; fallback test (FR-3, FR-6)
+- [x] **R1.T5: Streaming cover size cap (F6)** — stream body with reader, cancel past cap instead of full buffering; chunked oversize test (NFR-2)
+- [ ] **R1.T6: Admin dispatch evidence (F3)** — Playwright admin spec with route-intercepted lookup/import-cover asserting fill + save persistence on empty and prefilled reviews; run it and record result (FR-2, AC-1). Spec + project written and typecheck/lint-clean, but the e2e chain is blocked by the Next.js security-advisory build gate; primary manual browser verification (real OL, dev server) instead surfaced a defect: live cover URLs 302-redirect `covers.openlibrary.org` → `archive.org`, which R1.T2's `redirect: "error"` rejects, so cover import fails against the real service. Fix in Phase R2; manual verification rerun is R2's gate.
+
+**Result:** verified (R1.T1–R1.T5; R1.T6 spec landed, execution blocked — manual fallback found R2 defect)
+**Checkpoint:** d66e7bf
+**Evidence:** conductor/tracks/20261210-isbn-book-enrichment/verification/phase-r1.md
+
+## Phase R2: Cover Redirect Allowlist (manual-verification defect)
+
+- **Goal:** Cover download follows Open Library's real redirect chain (`covers.openlibrary.org` → `archive.org` / `*.archive.org`) with per-hop host validation, so import works against the live service while redirects to any other host still fail closed (preserves the F2 intent).
+- **Depends on:** Phase R1
+- **Covers:** FR-5, AC-1, NFR-1
+- **Touches:** `src/lib/cover-import.ts`, `src/lib/__tests__/cover-import.test.ts`
+- **Verification:** targeted tests + `bun run typecheck && bun run lint` + coverage gate + primary manual browser rerun (real OL lookup + cover import + save persistence on the e2e fixture draft) PASS
 - **Status:** pending
 
-- [ ] **R1.T1: Mid-flight overwrite race (F1)** — re-read fresh form snapshot before cover import and before patch build; patch built from freshest snapshot; tests mutating fields during injected fetch (FR-4, AC-2)
-- [ ] **R1.T2: Redirect hardening (F2)** — cover download uses `redirect: "error"`; 3xx treated as upstream failure; 302-to-foreign-host test creates no Media (NFR-1)
-- [ ] **R1.T3: Whitespace-only ISBN (F4)** — trim-empty treated as empty in normalize/validate; tests (FR-1)
-- [ ] **R1.T4: Userinfo cover URL consistency (F5)** — lookup validator rejects userinfo like import validator; fallback test (FR-3, FR-6)
-- [ ] **R1.T5: Streaming cover size cap (F6)** — stream body with reader, cancel past cap instead of full buffering; chunked oversize test (NFR-2)
-- [ ] **R1.T6: Admin dispatch evidence (F3)** — Playwright admin spec with route-intercepted lookup/import-cover asserting fill + save persistence on empty and prefilled reviews; run it and record result (FR-2, AC-1)
+- [ ] **R2.T1: Bounded manual redirect following with hop allowlist** — fetch with `redirect: "manual"`, max 5 hops; each hop (and the `Location` resolution) must be `https:` with no userinfo and hostname in {`covers.openlibrary.org`, `archive.org`, `*.archive.org`}; initial-URL validation unchanged (strict covers host, request-supplied URLs never point at archive.org directly); terminal response keeps existing content-length/content-type/streaming-cap handling; update the `redirect: "error"` test; add tests: archive.org hop success, `*.archive.org` hop success, foreign-host 302 fails without fetching the foreign URL, excessive hops fail (FR-5, AC-1, NFR-1)
 
 <!--
 
