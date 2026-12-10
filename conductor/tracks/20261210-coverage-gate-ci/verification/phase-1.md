@@ -155,3 +155,58 @@ squashed one per task: `6d8f1cf` (P1.T1), `b2d79fa` (P1.T2), `243be21` (P1.T3).
 **Result:** verified
 **Checkpoint:** 243be21
 **Evidence:** conductor/tracks/20261210-coverage-gate-ci/verification/phase-1.md
+
+## Review fix round 1 (F2/F3/F4)
+
+Conductor review round 1 returned PASS WITH FINDINGS (see `review.md`). F1 was resolved
+by the primary's Bun 1.4.3 Docker probe (no CI change). F2–F4 fixed in
+`src/scripts/coverage-gate.ts` + tests only:
+
+- **F2 (FR-1)** — A changed file with NO coverage entry no longer passes vacuously when
+  it is logic-bearing source: `.ts/.tsx/.js/.jsx` under `src/lib`, `src/hooks`,
+  `src/app/actions`, `src/collections`, or non-test `src/scripts`, excluding A3
+  generated files and test files (`*.test.*`, `__tests__/`). Such a file's added lines
+  count as changed and uncovered, so the gate fails and names the file. Docs, test
+  files, and non-logic paths with no entry stay vacuous. Implemented as exported
+  `isLogicBearingSourcePath` (via new `isTestPath`) consulted in `computeDiffCoverage`
+  only when the coverage entry is null. Also: `parseLcov` now fails closed on a
+  truncated report — an `SF:` record not terminated by `end_of_record` (EOF or a
+  following `SF:`) throws "malformed coverage data: truncated lcov …".
+- **F3 (FR-3)** — `readDiffText`'s `--base` path now resolves
+  `git merge-base <base> HEAD` first (fail closed with a clear "merge base" error when
+  no merge base resolves) and diffs the working tree against that merge-base commit,
+  so an advanced base branch cannot pollute the count. `--diff-file` mode untouched;
+  in CI the merge base of the PR base sha and the merge commit is the base sha, so CI
+  behavior is unchanged.
+- **F4 (NFR-3)** — `parseArgs` rejects an empty resolved value for every flag (`--threshold=`,
+  `--base=`, `--threshold ""`) with the existing `missing value for <flag>` error, so
+  `Number("") === 0` can no longer silently validate as threshold 0.
+
+### New/changed tests (52 total in the file, up from 46)
+
+- Updated the codified-vacuous test: added lines in an absent-from-lcov
+  `src/lib/example.ts` now count 2 changed / 0 covered and fail the gate (named in
+  `belowThresholdFiles`). New companion: absent docs and `__tests__/*.test.ts` files
+  stay vacuous.
+- `parseLcov` truncated-record throws (EOF and SF-before-end_of_record).
+- `isLogicBearingSourcePath` classification table (logic prefixes true; test files,
+  A3 paths, components, docs, `.css` false).
+- `runGate`: `--threshold=` and `--base=` exit 1 ("missing value"); spaced
+  `--threshold ""` exit 1.
+- Temp-git-repo F3 proof: branch from a common base, advance `main` by deleting lines
+  `b`/`c` of `src/lib/example.ts`, add one uncovered branch line; `runGate --base main`
+  in that repo counts exactly 1 changed / 0 covered (exit 1) — the lines main deleted
+  do not pollute the count (two-dot diffing would have counted 3). With the branch
+  line covered it passes 1/1. Plus a fail-closed case: unborn `HEAD` → exit 1 with
+  "merge base" on stderr. (Both F3 tests carry explicit 30–60s timeouts; the git-repo
+  setup exceeds Bun's 5s default per-test timeout on Windows — one intermediate
+  failure from that timeout was diagnosed and fixed this way.)
+
+### Results
+
+| Command | Exit | Summary |
+| --- | ---: | --- |
+| `bun test --coverage src/scripts/__tests__/coverage-gate.test.ts` | 0 | 52 pass / 0 fail, 145 expect() calls. `src\scripts\coverage-gate.ts`: **96.43% funcs / 97.85% lines** (uncovered: `main` entry lines, live-git diff-error branch, one minor parser branch). |
+| `bun test --coverage --coverage-reporter=lcov src/scripts/__tests__/coverage-gate.test.ts` | 0 | 52 pass / 0 fail; writes `coverage/lcov.info`. |
+| `bun run src/scripts/coverage-gate.ts --base 6efcf637c2b3d109da3be94f462a2cef83d839ad` | 0 | Self-gate PASS: `src/scripts/coverage-gate.ts` 419 changed / 410 covered / **97.9%**; overall 97.9%. The gate's own tests are test files, so under F2 they stay vacuous. |
+| `bun run typecheck && bun run lint && bun test --coverage` (CI placeholder env) | 0 | Typecheck clean (301 files); lint clean (301 files); **1007 pass / 0 fail**, 3895 expect() calls across 73 files. |
