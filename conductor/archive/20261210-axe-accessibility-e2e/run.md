@@ -6,7 +6,7 @@ control_tower: {"thread_id":"9e3312cb-b70a-4c0b-8adc-0938bdec096c","link":"[Set 
 - Branch: chore/20261210-axe-accessibility-e2e
 - Base: main @ 053b59bb780ac59440feb66361adc75a25e948c1
 - Phase base (Phase 1): c48fcb2d8f61b774d507cc9914bb98daa4223f40 (in-progress state commit)
-- Status: phase 1 verified; review PASS WITH FINDINGS (F1/F3/F6 fixed by primary, F2/F5 accepted debt); PR opening
+- Status: phase 1 verified; review PASS WITH FINDINGS (F1/F3/F6 fixed by primary, F2/F5 accepted debt); archived with pr_url null — GitHub PR creation failing server-side (GraphQL errors and REST POST empty-body HTTP 500; REST GET unaffected)
 
 ## Notes
 

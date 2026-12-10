@@ -5,7 +5,8 @@
 - **Reviewed:** 2026-12-11
 - **Reviewer:** conductor-reviewer (inherited target: opencode / opencode-go/muse-ember-1.1-free; session ses_da093b5ebffeRkWINg4alCbbnM)
 - **Diff reviewed:** c48fcb2..140d1a3, plus the primary fix commit for F1/F3/F6 (see Findings)
-- **Verdict:** PASS WITH FINDINGS (approve-with-fixes, non-blocking) — primary fix pass applied for F1, F3, F6; F2/F5 recorded as accepted coverage debt; F4 resolved by the state commit including this file
+- **Verdict:** PASS WITH FINDINGS (approve-with-fixes, non-blocking) - primary fix pass applied for F1, F3, F6; F2/F5 recorded as accepted coverage debt; F4 resolved by the state commit including this file
+- **Doc sync:** updated (`conductor/tech-stack.md` Testing row; no product/guideline changes)
 
 ## Requirements coverage
 
