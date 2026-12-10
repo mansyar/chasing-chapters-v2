@@ -229,8 +229,20 @@ export async function importCoverForUser(
 
 	let response: Response;
 	try {
-		response = await fetchFn(url, { signal: timeoutSignal });
+		// Never follow a redirect off the covers host: a 3xx is an upstream
+		// failure, not a new destination to fetch.
+		response = await fetchFn(url, {
+			signal: timeoutSignal,
+			redirect: "error",
+		});
 	} catch {
+		return errorResult(
+			502,
+			"upstream_failure",
+			"Cover download failed. Please try again later",
+		);
+	}
+	if (response.status >= 300 && response.status < 400) {
 		return errorResult(
 			502,
 			"upstream_failure",
@@ -272,7 +284,47 @@ export async function importCoverForUser(
 
 	let bytes: Buffer;
 	try {
-		bytes = Buffer.from(await response.arrayBuffer());
+		if (response.body !== null) {
+			// Stream the body and stop as soon as the cap is exceeded, so an
+			// upstream that lies about its length cannot force an unbounded
+			// allocation before the post-read check runs.
+			const reader = response.body.getReader();
+			const chunks: Uint8Array[] = [];
+			let total = 0;
+			let exceeded = false;
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) {
+					break;
+				}
+				if (value !== undefined && value.byteLength > 0) {
+					total += value.byteLength;
+					if (total > maxBytes) {
+						exceeded = true;
+						await reader.cancel().catch(() => undefined);
+						break;
+					}
+					chunks.push(value);
+				}
+			}
+			if (exceeded) {
+				return errorResult(
+					502,
+					"upstream_failure",
+					"Cover download failed. Please try again later",
+				);
+			}
+			bytes = Buffer.concat(chunks);
+		} else {
+			bytes = Buffer.from(await response.arrayBuffer());
+			if (bytes.length > maxBytes) {
+				return errorResult(
+					502,
+					"upstream_failure",
+					"Cover download failed. Please try again later",
+				);
+			}
+		}
 	} catch {
 		return errorResult(
 			502,
@@ -280,7 +332,7 @@ export async function importCoverForUser(
 			"Cover download failed. Please try again later",
 		);
 	}
-	if (bytes.length === 0 || bytes.length > maxBytes) {
+	if (bytes.length === 0) {
 		return errorResult(
 			502,
 			"upstream_failure",
@@ -505,6 +557,25 @@ export interface FetchIsbnBookInput {
 	reviewId?: number;
 	/** Injectable fetch for tests; defaults to the global fetch. */
 	fetchFn?: typeof fetch;
+	/**
+	 * Re-reads the live form fields. The snapshot above is taken at click
+	 * time, but the network round-trips (lookup, then cover import) can take
+	 * long enough for the editor to type into title/author/cover meanwhile;
+	 * the fresh values are merged over the snapshot before the cover-import
+	 * decision and again before the fill patch is built, so a value typed
+	 * during the fetch is never overwritten. A throw, `null`/`undefined`,
+	 * or a non-object result falls back to the click-time snapshot.
+	 */
+	getFreshSnapshot?: () => FetchIsbnBookSnapshotFields | null | undefined;
+}
+
+/** The form fields a fresh re-read may refresh during a fetch. */
+export interface FetchIsbnBookSnapshotFields {
+	title?: unknown;
+	bookAuthor?: unknown;
+	coverImage?: unknown;
+	localeCode?: unknown;
+	localization?: unknown;
 }
 
 /**
@@ -563,6 +634,39 @@ export async function fetchIsbnBook(
 	}
 	const fetchFn = input.fetchFn ?? fetch;
 
+	// Merge a fresh form re-read over the click-time snapshot. Only keys
+	// actually present in the fresh result replace the snapshot value, so
+	// a field cleared during the fetch (present but empty) wins, while a
+	// partial re-read leaves the other fields at their click-time values.
+	const currentSnapshot = (): typeof input.snapshot => {
+		let fresh: FetchIsbnBookSnapshotFields | null | undefined;
+		try {
+			fresh = input.getFreshSnapshot?.();
+		} catch {
+			return input.snapshot;
+		}
+		if (!isRecord(fresh)) {
+			return input.snapshot;
+		}
+		const merged = { ...input.snapshot };
+		if ("title" in fresh) {
+			merged.title = fresh.title;
+		}
+		if ("bookAuthor" in fresh) {
+			merged.bookAuthor = fresh.bookAuthor;
+		}
+		if ("coverImage" in fresh) {
+			merged.coverImage = fresh.coverImage;
+		}
+		if ("localeCode" in fresh) {
+			merged.localeCode = fresh.localeCode;
+		}
+		if ("localization" in fresh) {
+			merged.localization = fresh.localization;
+		}
+		return merged;
+	};
+
 	let lookupRecord: Record<string, unknown> | null;
 	let lookupStatus = 0;
 	try {
@@ -605,7 +709,7 @@ export async function fetchIsbnBook(
 	if (
 		hasCover &&
 		typeof coverUrl === "string" &&
-		isEmptyUploadValue(input.snapshot.coverImage)
+		isEmptyUploadValue(currentSnapshot().coverImage)
 	) {
 		let importRecord: Record<string, unknown> | null;
 		try {
@@ -641,15 +745,16 @@ export async function fetchIsbnBook(
 		mediaId = importedId;
 	}
 
-	const localization = input.snapshot.localization;
+	const snapshot = currentSnapshot();
+	const localization = snapshot.localization;
 	const defaultLocale = isRecord(localization)
 		? localization.defaultLocale
 		: undefined;
 	const titleIsDefaultLocale =
 		typeof defaultLocale !== "string" ||
-		input.snapshot.localeCode === defaultLocale;
+		snapshot.localeCode === defaultLocale;
 	const patch = buildIsbnFillPatch(
-		{ ...input.snapshot, titleIsDefaultLocale },
+		{ ...snapshot, titleIsDefaultLocale },
 		{ title, author, hasCover, mediaId },
 	);
 	return { ok: true, patch, hasCover };

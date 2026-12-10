@@ -39,6 +39,26 @@ export const IsbnFetchButton: React.FC = () => {
 				},
 				reviewId: documentIdToReviewId(id),
 				fetchFn: fetch,
+				// Re-read the live form fields before the cover-import
+				// decision and before the patch is built, so anything the
+				// editor typed during the fetch is never overwritten.
+				getFreshSnapshot: () => {
+					try {
+						const liveFields = getFields();
+						if (!liveFields) {
+							return undefined;
+						}
+						return {
+							title: liveFields.title?.value,
+							bookAuthor: liveFields.bookAuthor?.value,
+							coverImage: liveFields.coverImage?.value,
+							localeCode,
+							localization: config.localization,
+						};
+					} catch {
+						return undefined;
+					}
+				},
 			});
 			if (!outcome.ok) {
 				setFeedback({ kind: "error", message: outcome.error });

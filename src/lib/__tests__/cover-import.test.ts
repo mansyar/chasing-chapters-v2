@@ -471,6 +471,77 @@ describe("importCoverForUser download and Media creation", () => {
 		expect(createCalls).toHaveLength(0);
 	});
 
+	test("passes redirect: 'error' so a redirect off the covers host is never followed", async () => {
+		const { calls, fetchFn } = coverFetch();
+		const { payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result.ok).toBe(true);
+		expect(calls[0]?.init?.redirect).toBe("error");
+	});
+
+	test("a 3xx cover response is 502 upstream_failure and creates nothing", async () => {
+		const { fetchFn } = mockFetch(
+			() =>
+				new Response(null, {
+					status: 302,
+					headers: { location: "https://evil.example/cover.jpg" },
+				}),
+		);
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			fetchFn,
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			httpStatus: 502,
+			errorCode: "upstream_failure",
+		});
+		expect(createCalls).toHaveLength(0);
+	});
+
+	test("a chunked body over the cap is cancelled mid-stream and creates nothing", async () => {
+		let cancelled = false;
+		const chunk = new Uint8Array([1, 2, 3, 4, 5, 6]);
+		const stream = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				controller.enqueue(chunk);
+			},
+			cancel() {
+				cancelled = true;
+			},
+		});
+		const { fetchFn } = mockFetch(
+			() =>
+				new Response(stream, {
+					status: 200,
+					headers: { "content-type": "image/jpeg" },
+				}),
+		);
+		const { createCalls, payload } = mockPayload({});
+		const result = await importCoverForUser({
+			payload,
+			user: ADMIN,
+			coverUrl: COVER_URL,
+			maxBytes: 10,
+			fetchFn,
+		});
+		expect(result).toMatchObject({
+			ok: false,
+			httpStatus: 502,
+			errorCode: "upstream_failure",
+		});
+		expect(createCalls).toHaveLength(0);
+		expect(cancelled).toBe(true);
+	});
+
 	test("a Media create failure is 500 server_error", async () => {
 		const { fetchFn } = coverFetch();
 		const { payload } = mockPayload({}, { createThrows: true });
@@ -1012,6 +1083,93 @@ describe("fetchIsbnBook", () => {
 		});
 		expect(result).toEqual({ ok: false, error: "Enter an ISBN first" });
 		expect(calls).toHaveLength(0);
+	});
+
+	test("a title typed during the lookup is preserved by the fresh re-read", async () => {
+		const { fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse({ ok: true, httpStatus: 200, mediaId: 42 }),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			fetchFn,
+			getFreshSnapshot: () => ({ title: "Typed during fetch" }),
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(result.patch.filled).toEqual(["bookAuthor", "coverImage"]);
+		expect(result.patch.entries.title).toBeUndefined();
+	});
+
+	test("a cover picked during the fetch is not overwritten by the imported cover", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse({ ok: true, httpStatus: 200, mediaId: 42 }),
+		});
+		let reads = 0;
+		const result = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			fetchFn,
+			getFreshSnapshot: () => {
+				reads += 1;
+				// Empty at the pre-import re-read (import proceeds), then
+				// the editor picks a cover while the import is in flight.
+				return reads === 1 ? {} : { coverImage: 9 };
+			},
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(calls.map((call) => call.url)).toContain(
+			"/api/reviews/import-cover",
+		);
+		expect(result.patch.filled).toEqual(["title", "bookAuthor"]);
+		expect(result.patch.entries.coverImage).toBeUndefined();
+	});
+
+	test("a cover already picked by the fresh re-read skips the import entirely", async () => {
+		const { calls, fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse({ ok: true, httpStatus: 200, mediaId: 42 }),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			fetchFn,
+			getFreshSnapshot: () => ({ coverImage: 9 }),
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(calls).toHaveLength(1);
+		expect(result.patch.filled).toEqual(["title", "bookAuthor"]);
+		expect(result.patch.entries.coverImage).toBeUndefined();
+	});
+
+	test("a throwing fresh re-read falls back to the click-time snapshot", async () => {
+		const { fetchFn } = routedFetch({
+			"isbn-lookup": () => jsonResponse(LOOKUP_OK),
+			"import-cover": () =>
+				jsonResponse({ ok: true, httpStatus: 200, mediaId: 42 }),
+		});
+		const result = await fetchIsbnBook({
+			snapshot: baseSnapshot,
+			fetchFn,
+			getFreshSnapshot: () => {
+				throw new Error("form gone");
+			},
+		});
+		if (!result.ok) {
+			throw new Error(`expected success, got: ${result.error}`);
+		}
+		expect(result.patch.filled).toEqual([
+			"title",
+			"bookAuthor",
+			"coverImage",
+		]);
 	});
 });
 
