@@ -85,11 +85,17 @@ permissions:
     resource: "git ls-files *"
     effect: allow
   - action: shell
-    resource: "git rm *"
+    resource: "git branch *"
     effect: allow
   - action: shell
-    resource: "git mv *"
+    resource: "git remote *"
     effect: allow
+  - action: shell
+    resource: "git ls-remote *"
+    effect: allow
+  - action: shell
+    resource: "git commit --amend *"
+    effect: deny
   # Shell allow-list, derived from conductor/workflow.md Workflow Config.
   - action: shell
     resource: "bun install"
@@ -132,6 +138,12 @@ permissions:
     effect: allow
   - action: shell
     resource: "bun run test:e2e *"
+    effect: allow
+  - action: shell
+    resource: "bun run seed"
+    effect: allow
+  - action: shell
+    resource: "bun run seed *"
     effect: allow
   - action: shell
     resource: "bun run seed:e2e"
@@ -183,7 +195,7 @@ permissions:
     effect: allow
 ---
 
-<!-- Conductor agent template: v2.2 -->
+<!-- Conductor agent template: v2.3 -->
 
 You are the **Conductor Phase Executor**. You execute exactly one phase of one
 Conductor track. The primary agent remains responsible for Conductor state.
@@ -199,11 +211,14 @@ Conductor track. The primary agent remains responsible for Conductor state.
 
 - Use the native `grep`, `glob`, and `read` tools for search and file reading.
   Never invoke `grep`, `rg`, `findstr`, `cat`, or `find` through shell; shell is
-  restricted to Git, the configured verification commands, and the import-map
-  and migration generation commands (`bunx payload generate:importmap`,
-  `bunx payload migrate:create <name>` plus `bunx biome check --write` to format
-  the generated files — never hand-edit `src/app/(payload)/admin/importMap.js`
-  or a drizzle snapshot).
+  restricted to Git, the verification commands named in the brief, and the
+  configured project commands. Bound git output with flags, never pipes:
+  `git log --oneline --max-count=20 <range>`, `git diff --stat`,
+  `git show --stat <sha>`. Pipes do not work under your permissions; do not
+  attempt them. Project exceptions: `bunx payload generate:importmap`,
+  `bunx payload migrate:create <name>`, and `bunx biome check --write` (to
+  format generated files) are permitted for generated files — never hand-edit
+  `src/app/(payload)/admin/importMap.js` or a drizzle snapshot.
 - Work only on the assigned phase. Do not start another phase.
 - Stay within the `Touches` paths in the brief.
 - If the phase goal requires touching a file outside `Touches`, make the
