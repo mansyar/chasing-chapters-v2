@@ -9,11 +9,15 @@ import { appendFileSync, readFileSync } from "node:fs";
  * (exit 1) when the overall diff-coverage is below the threshold (80%).
  *
  * A changed line counts only when the coverage data has a `DA:` entry for
- * that exact line in that file; added lines absent from the coverage data
- * (comments, blanks, files the suite never loaded) are not executable and
- * do not count. Zero changed executable lines (docs-only, deletions-only)
- * passes vacuously. Generated files are excluded from the denominator:
- * `src/payload-types.ts` and `src/migrations/**` (Assumption A3).
+ * that exact line in that file; added lines absent from the `DA:` records
+ * of a covered file (comments, blanks) are not executable and do not
+ * count. One fail-closed exception (review F2): a logic-bearing source
+ * file (see `isLogicBearingSourcePath`) with NO coverage entry at all was
+ * never loaded by the suite, so all of its added lines count as changed
+ * and uncovered instead of passing vacuously. Zero changed executable
+ * lines (docs-only, deletions-only) passes vacuously. Generated files are
+ * excluded from the denominator: `src/payload-types.ts` and
+ * `src/migrations/**` (Assumption A3).
  *
  * The gate fails closed (FR/NFR-3): missing or malformed coverage data, an
  * unavailable base ref, or an unparsable diff all exit non-zero with an
@@ -26,7 +30,9 @@ import { appendFileSync, readFileSync } from "node:fs";
  *
  * `--base` is required unless `--diff-file` supplies the unified diff
  * directly (used by the fixtures/tests). The diff is taken from
- * `git diff --find-renames <base>` (working tree vs base), so renames are
+ * `git diff --find-renames <merge-base>` where the merge base is
+ * `git merge-base <base> HEAD` (review F3), so a moving base branch cannot
+ * pollute the count with lines this branch never touched; renames are
  * followed and a renamed file's added lines map to its new path.
  * `--coverage` defaults to `coverage/lcov.info`, produced by
  * `bun test --coverage --coverage-reporter=lcov`.
@@ -40,6 +46,15 @@ export const DEFAULT_COVERAGE_PATH = "coverage/lcov.info";
 
 const EXCLUDED_EXACT_PATHS = new Set(["src/payload-types.ts"]);
 const EXCLUDED_PATH_PREFIXES = ["src/migrations/"];
+
+const LOGIC_BEARING_PATH_PREFIXES = [
+	"src/lib/",
+	"src/hooks/",
+	"src/app/actions/",
+	"src/collections/",
+	"src/scripts/",
+];
+const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx"];
 
 export interface ChangedFile {
 	path: string;
@@ -68,6 +83,32 @@ export function isExcludedPath(path: string): boolean {
 	const normalized = normalizePath(path);
 	if (EXCLUDED_EXACT_PATHS.has(normalized)) return true;
 	return EXCLUDED_PATH_PREFIXES.some((prefix) => normalized.startsWith(prefix));
+}
+
+/** Test files (`*.test.*` or under `__tests__/`) are never diff-counted as logic. */
+export function isTestPath(path: string): boolean {
+	const normalized = normalizePath(path);
+	const baseName = normalized.split("/").pop() ?? normalized;
+	return /(?:^|\/)__tests__\//.test(normalized) || baseName.includes(".test.");
+}
+
+/**
+ * Logic-bearing source files (review F2): `.ts/.tsx/.js/.jsx` under
+ * `src/lib`, `src/hooks`, `src/app/actions`, `src/collections`, or
+ * non-test `src/scripts`, excluding generated files (A3). For these, a
+ * missing coverage entry means the suite never loaded the file, so its
+ * added lines must count as changed and uncovered rather than passing
+ * vacuously.
+ */
+export function isLogicBearingSourcePath(path: string): boolean {
+	const normalized = normalizePath(path);
+	if (isExcludedPath(normalized) || isTestPath(normalized)) return false;
+	if (!SOURCE_EXTENSIONS.some((ext) => normalized.endsWith(ext))) {
+		return false;
+	}
+	return LOGIC_BEARING_PATH_PREFIXES.some((prefix) =>
+		normalized.startsWith(prefix),
+	);
 }
 
 function normalizePath(path: string): string {
@@ -212,15 +253,22 @@ const DA_LINE_PATTERN = /^DA:(\d+),(\d+)(?:,.*)?$/;
 export function parseLcov(lcovText: string): Map<string, Map<number, number>> {
 	const coverage = new Map<string, Map<number, number>>();
 	let currentPath: string | null = null;
+	let inRecord = false;
 
 	for (const rawLine of lcovText.split(/\r?\n/)) {
 		const line = rawLine.trim();
 		if (line.startsWith("SF:")) {
+			if (inRecord) {
+				throw new Error(
+					`malformed coverage data: truncated lcov: SF record for ${currentPath ?? ""} is not terminated by end_of_record`,
+				);
+			}
 			const sfPath = line.slice("SF:".length).trim();
 			if (sfPath === "") {
 				throw new Error("malformed coverage data: empty SF record");
 			}
 			currentPath = normalizePath(sfPath);
+			inRecord = true;
 			if (!coverage.has(currentPath)) {
 				coverage.set(currentPath, new Map());
 			}
@@ -244,9 +292,15 @@ export function parseLcov(lcovText: string): Map<string, Map<number, number>> {
 		}
 		if (line === "end_of_record") {
 			currentPath = null;
+			inRecord = false;
 		}
 	}
 
+	if (inRecord) {
+		throw new Error(
+			`malformed coverage data: truncated lcov: SF record for ${currentPath ?? ""} is not terminated by end_of_record`,
+		);
+	}
 	if (coverage.size === 0) {
 		throw new Error(
 			"malformed coverage data: no file records found (expected lcov `SF:` records)",
@@ -318,6 +372,11 @@ export function computeDiffCoverage(
 				changedExecutable += 1;
 				if (hits > 0) coveredExecutable += 1;
 			}
+		} else if (isLogicBearingSourcePath(changedFile.path)) {
+			// Review F2: the suite never loaded this logic-bearing source
+			// file, so every added line counts as changed and uncovered
+			// (fail closed) instead of passing vacuously.
+			changedExecutable = changedFile.addedLines.length;
 		}
 		totalChanged += changedExecutable;
 		totalCovered += coveredExecutable;
@@ -446,7 +505,11 @@ function parseArgs(argv: string[]): GateOptions {
 		const [flag, inlineValue] = arg.split("=", 2);
 		const value = (): string => {
 			const resolved = inlineValue ?? argv[index + 1];
-			if (resolved === undefined || resolved.startsWith("--")) {
+			if (
+				resolved === undefined ||
+				resolved === "" ||
+				resolved.startsWith("--")
+			) {
 				throw new Error(`missing value for ${flag}`);
 			}
 			if (inlineValue === undefined) index += 1;
@@ -506,10 +569,28 @@ function readDiffText(options: GateOptions): string {
 			`base ref unavailable: ${options.base} (fetch the base branch, e.g. actions/checkout with fetch-depth: 0 in CI)`,
 		);
 	}
+	// Review F3: diff against the merge base of <base> and HEAD, not the
+	// (possibly advanced) base tip, so changes that landed on the base
+	// branch after this branch diverged cannot pollute the count. In CI
+	// the merge base of the PR base sha and the merge commit is the base
+	// sha itself, so behavior there is unchanged.
+	let mergeBase = "";
+	try {
+		mergeBase = execFileSync("git", ["merge-base", options.base, "HEAD"], {
+			encoding: "utf8",
+		}).trim();
+	} catch {
+		mergeBase = "";
+	}
+	if (mergeBase === "") {
+		throw new Error(
+			`could not resolve merge base for base ref ${options.base} against HEAD (no common ancestor? is HEAD checked out?)`,
+		);
+	}
 	try {
 		return execFileSync(
 			"git",
-			["diff", "--no-color", "--find-renames", "-U3", options.base],
+			["diff", "--no-color", "--find-renames", "-U3", mergeBase],
 			{ encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 		);
 	} catch {
