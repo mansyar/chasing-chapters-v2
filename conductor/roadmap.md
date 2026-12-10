@@ -16,7 +16,6 @@
 
 | id | title | type | priority | depends_on | track | origin |
 | --- | --- | --- | --- | --- | --- | --- |
-| RM-001 | Enforce the 80% new-code coverage gate in CI | chore | high | — | [20261210-coverage-gate-ci](./tracks/20261210-coverage-gate-ci/index.md) | user |
 | RM-002 | Automate verified Postgres backups and restore drills | chore | high | — | — | user |
 
 ## Next
