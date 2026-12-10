@@ -119,6 +119,16 @@ export default defineConfig({
 			dependencies: ["admin-draft-preview"],
 			use: { ...devices["Desktop Chrome"] },
 		},
+		{
+			// The ISBN fetch specs edit fixture reviews (clearing fields in
+			// the form, then saving). They are chained after the schedule
+			// specs for the same reason as the others: one admin session
+			// and one shared fixture at a time.
+			name: "admin-isbn-fetch",
+			testMatch: "**/admin/isbn-fetch.spec.ts",
+			dependencies: ["admin-review-schedule"],
+			use: { ...devices["Desktop Chrome"] },
+		},
 	],
 
 	// Serve the production build. `bun run test:e2e` builds before the suite
