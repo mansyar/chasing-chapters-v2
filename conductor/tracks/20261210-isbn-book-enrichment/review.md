@@ -1,8 +1,8 @@
 # Review — Enrich book metadata and covers via ISBN lookup
 
 **Track:** 20261210-isbn-book-enrichment
-**Round:** 1
-**Verdict:** FAIL (fix pending — Phase R1 appended to plan.md)
+**Round:** 2 (final)
+**Verdict:** PASS
 **Mode:** strict (`review.strict: true`) — every finding must be fixed this round; no deferrals.
 **Reviewer:** `conductor-reviewer` subagent (read-only), validated by primary against cited lines.
 **Scope reviewed:** Phase 1 `041b4af..1ed5fa3`, Phase 2 `90d2e8e..02e375f`, cross-phase contracts; HEAD `d5e1aca` (docs-only since `3a174b0`).
@@ -36,3 +36,17 @@ Body fully buffered via `arrayBuffer()` before the size check; chunked oversized
 ## Fix loop
 
 Phase R1 appended to `plan.md` (R1.T1=F1, R1.T2=F2, R1.T3=F4, R1.T4=F5, R1.T5=F6, R1.T6=F3 e2e spec + run). Round 2 re-review required before PR.
+
+## Round 2 (final re-review)
+
+**Scope:** fix diff `a9bba1a..7f58700`. **Checks (primary, on final code):** targeted tests 132 pass; typecheck clean (311 files); lint clean (310 files); coverage gate PASS 82.0% overall; manual browser verification PASS (real OL lookup → import → save → reload persistence; see `verification/phase-r1.md` addendum).
+
+**Round-1 dispositions:** F1 fixed (fresh `getFields()` re-read before cover-import decision and before patch build, with mutation-during-fetch tests); F2 fixed via Phase R2 (bounded manual redirect following, per-hop allowlist `covers.openlibrary.org|archive.org|*.archive.org` validated before fetch, foreign host never fetched; initial-URL strictness unchanged); F3 fixed (e2e spec + `admin-isbn-fetch` project landed, typecheck/lint clean; automated execution blocked by the pre-existing Next.js advisory build gate, so the prescribed manual-verification fallback was executed and recorded); F4 fixed (whitespace-only ISBN → empty); F5 fixed (userinfo rejected in lookup validator); F6 fixed (streaming reader with cancel past cap).
+
+**Requirements:** FR-1..FR-7, NFR-1..NFR-3, AC-1..AC-6 all covered.
+
+### F7 — Medium — `e2e/admin/isbn-fetch.spec.ts:140-145` — FR-2/AC-1 (fixed, `824d686`)
+
+Fixed 2s sleep before save-navigation and ambiguous regex save target; spec now registers `waitForResponse` for the reviews update (PATCH/POST), clicks the exact "Save Draft" button, asserts the response is ok, then reloads. Typecheck + lint clean; automated run remains for CI once the Next.js gate lifts.
+
+**Verdict: PASS.** Strict mode satisfied — all findings (F1–F7) fixed; no deferrals.
