@@ -16,7 +16,6 @@
 
 | id | title | type | priority | depends_on | track | origin |
 | --- | --- | --- | --- | --- | --- | --- |
-| RM-002 | Automate verified Postgres backups and restore drills | chore | high | — | — | user |
 
 ## Next
 
@@ -32,7 +31,7 @@
 | id | title | type | priority | depends_on | track | origin |
 | --- | --- | --- | --- | --- | --- | --- |
 | RM-007 | Add local bookmarks and reading progress without accounts | feature | low | — | — | user |
-| RM-008 | Enrich book metadata and covers via ISBN lookup | feature | low | — | — | user |
+| RM-008 | Enrich book metadata and covers via ISBN lookup | feature | low | — | [20261210-isbn-book-enrichment](./tracks/20261210-isbn-book-enrichment/index.md) | user |
 | RM-009 | Send and receive Webmentions on review posts | feature | low | — | — | user |
 | RM-010 | Add PR performance-budget checks to CI | chore | low | — | — | user |
 
@@ -40,3 +39,4 @@
 
 | id | title | reason |
 | --- | --- | --- |
+| RM-002 | Automate verified Postgres backups and restore drills | abandoned after 20261210-postgres-backups-restore-drills (Coolify already automates Postgres backups to R2; user judged the verification/drill track unnecessary) |

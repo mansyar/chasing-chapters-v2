@@ -5,7 +5,10 @@ import {
 	recordEnglishChangeTime,
 	translateReview,
 } from "../hooks/translateReview";
+import { handleImportCoverRequest } from "../lib/cover-import";
 import { normalizeLocale } from "../lib/i18n/locale";
+import { normalizeStoredIsbn, validateIsbnField } from "../lib/isbn";
+import { handleIsbnLookupRequest } from "../lib/open-library";
 import { publishedAndVisibleWhere } from "../lib/publish-visibility";
 import { retranslateReview } from "../lib/retranslate";
 import {
@@ -73,6 +76,32 @@ export const Reviews: CollectionConfig = {
 				return Response.json(result, { status: result.httpStatus });
 			},
 		},
+		{
+			// ISBN enrichment lookup (FR-3): resolves an ISBN-10/13 to Open
+			// Library title, authors, and the largest cover for the admin UI
+			// to offer as fill-ins. POST body: `{ "isbn": "...", "reviewId"?: number }`
+			// — `reviewId` is optional because a new review has no id yet;
+			// when given, a writer may only use their own review. The guard,
+			// body parsing, and mapping live in `handleIsbnLookupRequest`
+			// (mirrors retranslate).
+			path: "/isbn-lookup",
+			method: "post",
+			handler: async (req) => handleIsbnLookupRequest(req),
+		},
+		{
+			// Cover import (FR-5): downloads the Open Library cover the
+			// admin accepted and creates it as a Media document through the
+			// normal upload pipeline, returning its id for the form. POST
+			// body: `{ "coverUrl": "...", "isbn13"?: string, "title"?: string,
+			// "author"?: string, "reviewId"?: number }` — same guard as the
+			// lookup (writer own-review only when a review is named), and the
+			// URL is validated to the covers host before any fetch. The
+			// guard, body parsing, and download live in
+			// `handleImportCoverRequest` (mirrors isbn-lookup).
+			path: "/import-cover",
+			method: "post",
+			handler: async (req) => handleImportCoverRequest(req),
+		},
 	],
 	access: {
 		read: ({ req: { user } }) => {
@@ -130,6 +159,29 @@ export const Reviews: CollectionConfig = {
 			name: "bookAuthor",
 			type: "text",
 			required: true,
+		},
+		{
+			// Optional ISBN used to enrich the title/author/cover from Open
+			// Library (FR-1). Stored in canonical form — separators stripped,
+			// ISBN-10 "X" preserved — via the hook so lookups never depend on
+			// how the number was typed; empty stays empty.
+			name: "isbn",
+			type: "text",
+			label: "ISBN",
+			admin: {
+				position: "sidebar",
+			},
+			hooks: {
+				beforeValidate: [
+					({ value }) => {
+						if (typeof value !== "string") {
+							return value;
+						}
+						return normalizeStoredIsbn(value) ?? value;
+					},
+				],
+			},
+			validate: validateIsbnField,
 		},
 		{
 			name: "rating",
@@ -288,6 +340,17 @@ export const Reviews: CollectionConfig = {
 				components: {
 					Field:
 						"/collections/Reviews/admin/RetranslateButton#RetranslateButton",
+				},
+			},
+		},
+		{
+			name: "isbnFetchAction",
+			type: "ui",
+			label: "Fetch by ISBN",
+			admin: {
+				position: "sidebar",
+				components: {
+					Field: "/collections/Reviews/admin/IsbnFetchButton#IsbnFetchButton",
 				},
 			},
 		},

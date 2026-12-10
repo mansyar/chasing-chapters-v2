@@ -1,0 +1,32 @@
+{
+	"id": "20261210-isbn-book-enrichment",
+	"title": "Enrich book metadata and covers via ISBN lookup",
+	"type": "feature",
+	"status": "complete",
+	"priority": "low",
+	"depends_on": [],
+	"created_at": "2026-12-10T04:12:40Z",
+	"updated_at": "2026-12-10T05:30:39Z",
+	"spec": "spec.md",
+	"plan": "plan.md",
+	"branch": "feat/20261210-isbn-book-enrichment",
+	"base_branch": "main",
+	"base_sha": "1868da9093b4a7374d1c3c89dba9a9feb52a192a",
+	"progress": {
+		"phases_total": 2,
+		"phases_verified": 2,
+		"tasks_total": 4,
+		"tasks_done": 4
+	},
+	"last_checkpoint": "8d51cf5",
+	"review_verdict": "pass",
+	"review_rounds": 2,
+	"doc_sync": "done",
+	"pr_url": "https://github.com/mansyar/chasing-chapters-v2/pull/47",
+	"pr_state": "merged",
+	"reverted_at": null,
+	"revert_commit": null,
+	"revert_pr_url": null,
+	"archived_at": "2026-12-10T06:39:14Z",
+	"archive_path": "conductor/archive/20261210-isbn-book-enrichment"
+}
