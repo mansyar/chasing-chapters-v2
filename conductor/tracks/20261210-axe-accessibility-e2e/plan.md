@@ -16,14 +16,14 @@
 - **Verification:** `bun run typecheck && bun run lint && bun test`, plus the targeted accessibility spec run recorded in evidence
 - **Status:** pending
 
-- [ ] **P1.T1: Install axe and build the shared helper** — covers: FR-1
-  - [ ] **P1.T1.1: Add `@axe-core/playwright`** — devDependency via the repo's package manager (lockfile updated)
-  - [ ] **P1.T1.2: Shared scan helper** — builds the axe run with tags `[wcag2a, wcag2aa]`, waits for page readiness, and formats violations (rule id, impact, targets) for readable failures (AC-1)
-- [ ] **P1.T2: Accessibility specs for all public routes and locales** — covers: FR-2, FR-3
-  - [ ] **P1.T2.1: Scan specs** — home, reviews index, review detail, reading lists, about in both `en` and `id`, reusing existing seed/fixture patterns; zero-violations assertion per page (AC-2)
-- [ ] **P1.T3: Run, fix first-run violations, and prove the assertion bites** — covers: FR-4
-  - [ ] **P1.T3.1: Fix surfaced violations** — in this repo's templates/components; any exclusion is narrow, targeted, and documented with a reason (expected none)
-  - [ ] **P1.T3.2: Evidence** — targeted accessibility run passes on the fixed site; assertion proven to fail against a deliberate-violation scratch page (evidence recorded, scratch spec not committed); full notes in `verification/phase-1.md` (AC-3, AC-4)
+- [x] **P1.T1: Install axe and build the shared helper** — covers: FR-1
+  - [x] **P1.T1.1: Add `@axe-core/playwright`** — devDependency via the repo's package manager (lockfile updated)
+  - [x] **P1.T1.2: Shared scan helper** — builds the axe run with tags `[wcag2a, wcag2aa]`, waits for page readiness, and formats violations (rule id, impact, targets) for readable failures (AC-1)
+- [x] **P1.T2: Accessibility specs for all public routes and locales** — covers: FR-2, FR-3
+  - [x] **P1.T2.1: Scan specs** — home, reviews index, review detail, reading lists, about in both `en` and `id`, reusing existing seed/fixture patterns; zero-violations assertion per page (AC-2)
+- [x] **P1.T3: Run, fix first-run violations, and prove the assertion bites** — covers: FR-4
+  - [x] **P1.T3.1: Fix surfaced violations** — in this repo's templates/components; any exclusion is narrow, targeted, and documented with a reason (expected none)
+  - [x] **P1.T3.2: Evidence** — targeted accessibility run passes on the fixed site; assertion proven to fail against a deliberate-violation scratch page (evidence recorded, scratch spec not committed); full notes in `verification/phase-1.md` (AC-3, AC-4)
 
 <!--
 The primary appends after acceptance:

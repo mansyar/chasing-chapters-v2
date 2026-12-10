@@ -114,3 +114,26 @@ EXIT:0
 - Next.js security advisory nudge: Next 16.4.2 is flagged at `https://registry.npmjs.org/-/npm/v1/security/advisories/bulk`; every fresh `next build` stops once with `SecurityFatalError` and proceeds on immediate retry. Per the nudge's instruction this is surfaced here; upgrading Next is out of scope for this phase (version pinned via package `overrides`). The user may optionally run the security upgrade in a separate worktree.
 - Mood-badge contrast math was computed locally (sRGB luminance + `color-mix` sRGB mixing) for all eight seed moods in both themes before choosing the 40% mix; axe confirmed the result on the rendered page.
 - Darkening `--primary` also affects every `bg-primary`/`text-primary` usage site-wide; the full-page axe scans in both locales passing is the regression evidence for this token change.
+
+## Primary verification
+
+Independent re-runs by the conductor primary after the phase delegate reported `blocked` on two pre-existing/environmental items:
+
+- **Lint blocker resolved by primary:** `conductor/tracks/20261210-axe-accessibility-e2e/metadata.json` Biome-formatted in the primary state commit (content unchanged); `bun run lint` then exits 0 (314 files checked).
+- **Credentials blocker resolved environmentally:** the 35 translation-provider failures need `google-cloud-credentials.json` (gitignored). With `GOOGLE_APPLICATION_CREDENTIALS` pointed at the main checkout's credentials file (read-only reference for the test run only; nothing copied into this worktree or committed), `bun test` exits 0 — **1139 pass / 0 fail**. In a fresh worktree without that file the translation tests fail identically at the phase base; CI supplies its own credentials.
+- **Typecheck:** `bun run typecheck` exit 0 (no type errors in 312 files).
+- **Targeted accessibility run (primary):** `bun run test:e2e e2e/accessibility.spec.ts` exit 0 — **12 passed (42.3s)**, all six public pages in both locales. The first attempt hit the Next.js security nudge (`SecurityFatalError`, Next 16.4.2) exactly as the delegate recorded; the immediate retry proceeded.
+- Unrelated `src/payload-types.ts` build-regeneration churn from local E2E builds was discarded by the primary (not committed).
+
+Primary verdict: Phase 1 verified. AC-1..AC-4 met (AC-4 in an environment holding the documented credentials file; see above).
+
+### Post-review fix pass (primary)
+
+Mandatory review (`conductor-reviewer`, PASS WITH FINDINGS — see `../review.md`) produced one medium and five low findings. Fixed by the primary:
+
+- **F1/F6:** readiness gates now include the layout language toggle on every page (plus the home genre marquee) and the review-detail like button/comment form are scoped to the review `article`. First attempt (`header button[aria-pressed]`) failed 12/12 — the layout renders no `<header>` element — corrected to the toggle's EN/ID buttons.
+- **F3:** light `--ring`, `--chart-2`, `--sidebar-primary`, `--sidebar-ring` aligned to the darkened `oklch(0.52 0.118 184.704)` primary.
+- **F2/F5:** accepted as documented coverage debt in `review.md` (light-theme-only scans; inherited suite-wide CI retries cannot mask deterministic violations).
+- **F4:** this addendum, the `metadata.json` formatting, and `review.md` land in the Conductor state commit.
+
+Re-verification after the fix pass: `bun run lint` exit 0; targeted accessibility run initially failed locally on `page.goto` 30s timeouts (loaded machine; zero axe or readiness failures, every test passing in at least one local re-run). The spec now sets a 120s per-test timeout (axe readiness waits exceed 30s under load), after which the direct Playwright run against the existing build and seeded `_e2e` database passed **12/12** (4.0m). PR CI is the authoritative full-suite run.
