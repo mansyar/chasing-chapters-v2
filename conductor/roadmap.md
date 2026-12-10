@@ -16,7 +16,6 @@
 
 | id | title | type | priority | depends_on | track | origin |
 | --- | --- | --- | --- | --- | --- | --- |
-| RM-002 | Automate verified Postgres backups and restore drills | chore | high | — | — | user |
 
 ## Next
 
@@ -40,3 +39,4 @@
 
 | id | title | reason |
 | --- | --- | --- |
+| RM-002 | Automate verified Postgres backups and restore drills | abandoned after 20261210-postgres-backups-restore-drills (Coolify already automates Postgres backups to R2; user judged the verification/drill track unnecessary) |
