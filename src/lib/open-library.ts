@@ -106,7 +106,13 @@ function isAllowedCoverUrl(value: string): boolean {
 	try {
 		const url = new URL(value);
 		return (
-			url.protocol === "https:" && url.hostname === "covers.openlibrary.org"
+			url.protocol === "https:" &&
+			url.hostname === "covers.openlibrary.org" &&
+			// A userinfo-bearing URL (`https://user@host/…`) is not a cover
+			// URL we fetched from the API: credentials in a URL we later
+			// hand to the cover importer must never be accepted here.
+			url.username === "" &&
+			url.password === ""
 		);
 	} catch {
 		return false;

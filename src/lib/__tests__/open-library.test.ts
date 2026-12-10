@@ -124,6 +124,28 @@ describe("lookupBookByIsbn success mapping", () => {
 		expect(result.hasCover).toBe(true);
 	});
 
+	test("falls back past userinfo-bearing covers to a clean smaller one", async () => {
+		const { fetchFn } = bookFetch({
+			cover: {
+				large: "https://attacker:covers.openlibrary.org@covers.openlibrary.org/b/id/999-L.jpg",
+				medium: MEDIUM_COVER,
+			},
+		});
+		const result = await lookupBookByIsbn(ISBN13, { fetchFn });
+		expect(result.coverUrl).toBe(MEDIUM_COVER);
+
+		const onlyUserinfo = bookFetch({
+			cover: {
+				large: "https://user@covers.openlibrary.org/b/id/999-L.jpg",
+			},
+		});
+		const rejected = await lookupBookByIsbn(ISBN13, {
+			fetchFn: onlyUserinfo.fetchFn,
+		});
+		expect(rejected.coverUrl).toBeNull();
+		expect(rejected.warningCode).toBe("no_cover");
+	});
+
 	test("returns metadata with a no_cover warning when the record has no cover", async () => {
 		const { fetchFn } = bookFetch({ cover: undefined });
 		const result = await lookupBookByIsbn(ISBN13, { fetchFn });

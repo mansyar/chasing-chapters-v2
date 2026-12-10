@@ -133,6 +133,11 @@ describe("normalizeStoredIsbn", () => {
 		expect(normalizeStoredIsbn(9780306406157)).toBeUndefined();
 		expect(normalizeStoredIsbn({})).toBeUndefined();
 	});
+
+	test("treats whitespace-only input as empty", () => {
+		expect(normalizeStoredIsbn("   ")).toBe("");
+		expect(normalizeStoredIsbn("\t \n")).toBe("");
+	});
 });
 
 describe("validateIsbnField", () => {
@@ -140,6 +145,11 @@ describe("validateIsbnField", () => {
 		expect(validateIsbnField("")).toBe(true);
 		expect(validateIsbnField(null)).toBe(true);
 		expect(validateIsbnField(undefined)).toBe(true);
+	});
+
+	test("whitespace-only values pass because they are empty", () => {
+		expect(validateIsbnField("   ")).toBe(true);
+		expect(validateIsbnField("\t\n ")).toBe(true);
 	});
 
 	test("valid hyphenated/plain ISBNs pass", () => {

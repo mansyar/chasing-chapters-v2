@@ -123,6 +123,12 @@ export function normalizeStoredIsbn(value: unknown): string | null | undefined {
 	if (typeof value !== "string") {
 		return undefined;
 	}
+	// Whitespace-only input is empty for storage purposes: a field that
+	// holds only spaces must not persist (or fail validation) as if the
+	// editor had typed a value.
+	if (value.trim() === "") {
+		return value === "" ? value : "";
+	}
 	return parseIsbn(value)?.normalized ?? value;
 }
 
@@ -133,7 +139,11 @@ export const INVALID_ISBN_MESSAGE = "Enter a valid ISBN-10 or ISBN-13";
  * pass, anything else must be a checksum-valid ISBN-10/13.
  */
 export function validateIsbnField(value: unknown): true | string {
-	if (value === null || value === undefined || value === "") {
+	if (
+		value === null ||
+		value === undefined ||
+		(typeof value === "string" && value.trim() === "")
+	) {
 		return true;
 	}
 	return parseIsbn(value) !== null ? true : INVALID_ISBN_MESSAGE;
