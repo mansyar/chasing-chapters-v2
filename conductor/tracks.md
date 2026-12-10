@@ -27,3 +27,4 @@
 - [x] **Track: Enforce the 80% New-Code Coverage Gate in CI** — [20261210-coverage-gate-ci](./archive/20261210-coverage-gate-ci/index.md) — chore — high
 - [x] **Track: Enrich book metadata and covers via ISBN lookup** - [20261210-isbn-book-enrichment](./archive/20261210-isbn-book-enrichment/index.md) - feature - low
 - [x] **Track: Add Dependabot for npm, GitHub Actions, and Docker updates** - [20261210-dependabot](./archive/20261210-dependabot/index.md) - chore - medium
+- [ ] **Track: Adopt automated axe accessibility checks in E2E** — [20261210-axe-accessibility-e2e](./tracks/20261210-axe-accessibility-e2e/index.md) — chore — medium
