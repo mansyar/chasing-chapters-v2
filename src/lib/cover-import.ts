@@ -751,8 +751,7 @@ export async function fetchIsbnBook(
 		? localization.defaultLocale
 		: undefined;
 	const titleIsDefaultLocale =
-		typeof defaultLocale !== "string" ||
-		snapshot.localeCode === defaultLocale;
+		typeof defaultLocale !== "string" || snapshot.localeCode === defaultLocale;
 	const patch = buildIsbnFillPatch(
 		{ ...snapshot, titleIsDefaultLocale },
 		{ title, author, hasCover, mediaId },

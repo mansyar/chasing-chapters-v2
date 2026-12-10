@@ -1165,11 +1165,7 @@ describe("fetchIsbnBook", () => {
 		if (!result.ok) {
 			throw new Error(`expected success, got: ${result.error}`);
 		}
-		expect(result.patch.filled).toEqual([
-			"title",
-			"bookAuthor",
-			"coverImage",
-		]);
+		expect(result.patch.filled).toEqual(["title", "bookAuthor", "coverImage"]);
 	});
 });
 

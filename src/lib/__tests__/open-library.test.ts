@@ -127,7 +127,8 @@ describe("lookupBookByIsbn success mapping", () => {
 	test("falls back past userinfo-bearing covers to a clean smaller one", async () => {
 		const { fetchFn } = bookFetch({
 			cover: {
-				large: "https://attacker:covers.openlibrary.org@covers.openlibrary.org/b/id/999-L.jpg",
+				large:
+					"https://attacker:covers.openlibrary.org@covers.openlibrary.org/b/id/999-L.jpg",
 				medium: MEDIUM_COVER,
 			},
 		});
