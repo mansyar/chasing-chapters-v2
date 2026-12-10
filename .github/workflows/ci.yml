@@ -315,7 +315,7 @@ jobs:
       # No `docker/login-action` step and no `tags`: nothing is published, so
       # nothing is named for a registry.
       - name: Build image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: false
