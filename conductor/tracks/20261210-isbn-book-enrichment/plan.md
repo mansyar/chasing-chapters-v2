@@ -59,9 +59,9 @@
 - [x] **R1.T3: Whitespace-only ISBN (F4)** — trim-empty treated as empty in normalize/validate; tests (FR-1)
 - [x] **R1.T4: Userinfo cover URL consistency (F5)** — lookup validator rejects userinfo like import validator; fallback test (FR-3, FR-6)
 - [x] **R1.T5: Streaming cover size cap (F6)** — stream body with reader, cancel past cap instead of full buffering; chunked oversize test (NFR-2)
-- [ ] **R1.T6: Admin dispatch evidence (F3)** — Playwright admin spec with route-intercepted lookup/import-cover asserting fill + save persistence on empty and prefilled reviews; run it and record result (FR-2, AC-1). Spec + project written and typecheck/lint-clean, but the e2e chain is blocked by the Next.js security-advisory build gate; primary manual browser verification (real OL, dev server) instead surfaced a defect: live cover URLs 302-redirect `covers.openlibrary.org` → `archive.org`, which R1.T2's `redirect: "error"` rejects, so cover import fails against the real service. Fix in Phase R2; manual verification rerun is R2's gate.
+- [x] **R1.T6: Admin dispatch evidence (F3)** — Playwright admin spec with route-intercepted lookup/import-cover asserting fill + save persistence on empty and prefilled reviews; run it and record result (FR-2, AC-1). Spec + project written and typecheck/lint-clean, but the e2e chain is blocked by the Next.js security-advisory build gate; primary manual browser verification (real OL, dev server) instead surfaced a defect: live cover URLs 302-redirect `covers.openlibrary.org` → `archive.org`, which R1.T2's `redirect: "error"` rejects, so cover import fails against the real service. Fix in Phase R2; manual verification rerun is R2's gate. **Completed 2026-12-10 via primary manual browser verification PASS (post-R2 rerun)** — see verification/phase-r1.md addendum; automated spec remains for CI once the Next gate is resolved.
 
-**Result:** verified (R1.T1–R1.T5; R1.T6 spec landed, execution blocked — manual fallback found R2 defect)
+**Result:** verified (R1.T1–R1.T5; R1.T6 completed via manual browser verification after R2 fix)
 **Checkpoint:** d66e7bf
 **Evidence:** conductor/tracks/20261210-isbn-book-enrichment/verification/phase-r1.md
 

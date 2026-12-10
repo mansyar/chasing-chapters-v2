@@ -70,3 +70,30 @@ upgrade was attempted (out of scope; would touch lockfiles).
   restored to HEAD untouched (never-edit file).
 - The `publish reliability under a starved pool` failures reproduce on this machine's
   main DB only (missing `isbn` column); the e2e database received the migration.
+
+## Addendum (primary, 2026-12-10): R1.T6 completed via manual browser verification
+
+The automated spec remains blocked by the pre-existing Next.js security-advisory
+build gate (above), so the primary executed the spec's flow manually: dev server
+(port 3100) against the migrated/seeded e2e database, fixture admin login,
+scripted Playwright driving the real admin UI with real Open Library calls
+(no route interception).
+
+- First ISBN tried (`9780132350884`) has a vandalized Open Library record
+  (spam title, no authors, no cover); the app filled only that title and
+  reported no cover — correct behavior.
+- With `9780451524935` (1984 / George Orwell): pre-R2 run showed lookup 200
+  then `POST /api/reviews/import-cover 502` — live cover URLs 302-redirect
+  `covers.openlibrary.org` → `archive.org`, rejected by R1.T2's
+  `redirect: "error"`. That defect became Phase R2 (allowlist-following).
+- Post-R2 run (final HEAD `8d51cf5` code): cleared the fixture draft's
+  title/author/cover in-form, entered the ISBN, clicked Fetch by ISBN →
+  title `1984`, author `George Orwell`, cover imported and rendered
+  (inline feedback "Filled title, bookAuthor, coverImage"); Save Draft;
+  reload → edit mode shows persisted title/author and the cover thumbnail +
+  remove button; REST draft (`?draft=true&depth=1`) confirms
+  author/isbn/cover filename `isbn-9780451524938.jpg`; DB draft version row
+  carries the imported `cover_image_id`. **VERDICT PASS.**
+
+The automated `admin-isbn-fetch` spec stays registered for CI once the Next
+security gate is resolved; this manual run is the R1.T6/R2 verification gate.
